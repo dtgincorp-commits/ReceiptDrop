@@ -47,9 +47,9 @@ China excluded at launch.
 | Privacy manifests (app + extension) | ☑ Committed (`156f1a2`, `9d3d17c`) |
 | Subscription product in App Store Connect | ☑ Complete 2026-10-07: price, availability, display name, review notes and screenshot |
 | Subscription/paywall code | ◐ Uncommitted on `pdf-share-and-backup-fixes`. **Test 1 (Simulator) passed 2026-10-01** and **Test 2 (real sandbox, iPad) passed 2026-10-05**: buy, unlimited after buying, expiry, restore (nothing / active), reinstall. Dark-mode price card fixed. **Committed `39e60c6` 2026-10-05.** |
-| App-level Pricing and Availability (Free; no EU, no China) | ◐ Free + EU/China unticked 2026-10-07; confirm the page saved, untick Vision Pro and Mac |
+| App-level Pricing and Availability (Free; no EU, no China) | ☑ Verified 2026-10-14: $0.00, 147 available / 28 not, Mac and Vision Pro off |
 | Age rating | ☑ 4+ (Brazil AL, Korea ALL, Vietnam 00+ — the same "all ages" rating in their own national systems) |
-| Screenshots, description | ◐ Screenshots generated 2026-10-14 → `~/Desktop/Receipts4Tax-App-Store-screenshots/` (`ReceiptDropScreenshots` scheme); listing text in `APP_STORE_LISTING.md` (`c781f24`). Upload both |
+| Screenshots, description | ☑ Entered in App Store Connect 2026-10-14: subtitle, promo text, description, keywords, support/marketing URLs, copyright, Finance/Productivity, 4 iPhone + 4 iPad screenshots |
 | Version number | ☑ 1.0.1 (decided 2026-10-05) |
 | Build, review notes, submit | ◐ 1.0.1 (2) archived 2026-10-14, **upload next** (Organizer); review notes drafted in `APP_STORE_LISTING.md` (need a fresh revocable API key); then submit |
 
@@ -226,10 +226,17 @@ Owner: **Neeraj (Admin)**. Draft copy is in `APP_STORE_LISTING.md`.
 - ☐ **Upload 1.0.1 (2)**: Xcode → Window → Organizer → the 2026-10-14
   archive → Distribute App → App Store Connect → Upload.
 - ☑ Pushed `main` to GitHub 2026-10-14 (71 commits, up to `c0bcc96`).
-- ☐ App Store Connect's version page reads **"1.0 Prepare for Submission"** —
-  change its version to **1.0.1** to match the build before attaching it.
-- ☐ Pricing and Availability page: "iPhone and iPad Apps on Apple Silicon
-  Macs" — recommended OFF for launch (never tested on a Mac).
+- ☑ App Store Connect's version page reads **1.0.1** (seen 2026-10-14).
+- ☑ 2026-10-14 (Claude, via Chrome): version page filled in from
+  `APP_STORE_LISTING.md` and saved; "Sign-in required" unticked; release
+  **manual**; review notes entered with `<KEY>` still a placeholder.
+- ☐ **Blockers found 2026-10-14:** (1) Apple's banner says the updated
+  **Apple Developer Program License Agreement** must be accepted by the
+  Account Holder before submitting; (2) **Content Rights** (App Information)
+  not set up; (3) App Review **Contact Information** empty; (4) the age-rating
+  page flags new **social media questions** to answer; (5) build 1.0.1 (2)
+  not uploaded yet (only 1.0.1 (1) and 1.0 builds are listed).
+- ☑ Pricing and Availability page: Apple Silicon Macs OFF (checked 2026-10-14).
 - ☐ Build via the existing pipeline (fork-sync → Xcode Cloud → App Store
   Connect, per `NICKHIL_HANDOFF.md`) and do a final TestFlight pass.
 - ☐ Set the app itself to **Free**; set **availability** (no China; no EU if
@@ -318,3 +325,10 @@ App Store Connect gotchas hit on 2026-09-29, so they are not rediscovered:
   and iPad Pro 13-inch simulators with `TEST_RUNNER_SCREENSHOT_DIR=<folder>`
   after `xcrun simctl status_bar <id> override --time 9:41 …`, then convert
   to JPEG. See `ReceiptDropUITests/AppStoreScreenshots.swift`.
+- **The iPhone screenshot slot is now "iPhone with Dynamic Island (medium
+  display)"** (2026-10-14): it accepts only 1179×2556 or 1206×2622 (portrait).
+  The 6.9" 1320×2868 set was rejected ("File dimensions are invalid"). The
+  uploaded set was scaled to 1206×2622 with `sips -z 2622 1206` (same aspect
+  ratio). Next time, generate the iPhone set on the iPhone 17 Pro simulator.
+- **App Store Connect blocks uploads from ~/Desktop for Claude in Chrome**:
+  copy files into the session scratchpad first, then upload from there.
