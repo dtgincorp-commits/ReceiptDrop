@@ -232,9 +232,10 @@ Owner: **Neeraj (Admin)**. Draft copy is in `APP_STORE_LISTING.md`.
   **manual**; review notes entered with `<KEY>` still a placeholder.
 - ☐ **Blockers found 2026-10-14:** (1) Apple's banner says the updated
   **Apple Developer Program License Agreement** must be accepted by the
-  Account Holder before submitting; (2) **Content Rights** (App Information)
-  not set up; (3) App Review **Contact Information** empty; (4) the age-rating
-  page flags new **social media questions** to answer; (5) build 1.0.1 (2)
+  Account Holder before submitting; (2) ☑ **Content Rights** set to "No third-party
+  content" (2026-10-14); (3) ☑ App Review **Contact Information** entered
+  (Neeraj Nagpal, dtgincorp@gmail.com); (4) ☑ the new **social media**
+  age-rating questions are all No (already stored; rating still 4+); (5) build 1.0.1 (2)
   not uploaded yet (only 1.0.1 (1) and 1.0 builds are listed).
 - ☑ Pricing and Availability page: Apple Silicon Macs OFF (checked 2026-10-14).
 - ☐ Build via the existing pipeline (fork-sync → Xcode Cloud → App Store
