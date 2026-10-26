@@ -47,6 +47,20 @@ struct ReceiptsView: View {
     @AppStorage(AppConstants.DefaultsKeys.appCurrency, store: UserDefaults(suiteName: AppConstants.appGroupID))
     private var appCurrency: AppCurrency = .auto
     @State private var editingEntry: HistoryEntry?
+    /// Not persisted on purpose: a filter that silently survived a relaunch
+    /// would read as receipts having gone missing. The chip under the
+    /// category pills says it's on while it is.
+    @State private var weekendFilter: WeekendFilter = .all
+    /// Select mode: tapping a receipt toggles it instead of opening it, and
+    /// the bar at the bottom shares or deletes everything selected.
+    @State private var isSelecting = false
+    @State private var selectedIDs: Set<UUID> = []
+    @State private var shareBatch: ReceiptShareBatch?
+    @State private var nothingToShare = false
+    @State private var showRecentlyDeleted = false
+    /// What the Undo banner would bring back; nil hides the banner.
+    @State private var undoableDeletion: [HistoryEntry]?
+    @State private var undoDismissTask: Task<Void, Never>?
     @State private var showCategories = false
     /// Set alongside `showCategories` when reached via "Add Category" (rather
     /// than "Categories") so the sheet opens with the new-category
@@ -129,7 +143,25 @@ struct ReceiptsView: View {
         Set(duplicateGroups.flatMap { $0.entries.map(\.id) })
     }
 
+    /// Show-or-hide by the day of the week the money was spent — the
+    /// receipt's own date, falling back to its scan date (same
+    /// `periodDate` rule search and archiving use).
+    enum WeekendFilter: Hashable {
+        case all, hideWeekends, weekendsOnly
+    }
+
+    /// Saturday or Sunday specifically, in the Gregorian week — not
+    /// `Calendar.isDateInWeekend`, which follows the region's weekend
+    /// (Friday–Saturday in some).
+    static func isWeekend(_ entry: HistoryEntry) -> Bool {
+        let weekday = Calendar(identifier: .gregorian).component(.weekday, from: ArchiveBackupService.periodDate(for: entry))
+        return weekday == 1 || weekday == 7
+    }
+
     private var filteredEntries: [HistoryEntry] {
+        let entries = weekendFilter == .all
+            ? self.entries
+            : self.entries.filter { Self.isWeekend($0) == (weekendFilter == .weekendsOnly) }
         guard let filterCategory else { return entries }
         // Case-insensitive on purpose. `CategoryStore.add` uppercases every
         // name it stores, but a receipt's own `category` string is whatever
@@ -158,6 +190,12 @@ struct ReceiptsView: View {
     private var searchResults: [HistoryEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !query.isEmpty else { return [] }
+
+        if let typeMatch = VendorTypeQuery.match(query) {
+            return filteredEntries.filter { entry in
+                typeMatch == .untyped ? entry.vendorType.isEmpty : !entry.vendorType.isEmpty
+            }.sorted { $0.timestamp > $1.timestamp }
+        }
 
         if let conditions = Self.parseAmountConditions(query) {
             return filteredEntries.filter { entry in
@@ -300,6 +338,9 @@ struct ReceiptsView: View {
         // date. A mixed query ("restaurants needing review") still has a
         // non-empty remainder here, so it falls through and runs normally.
         guard !ReceiptStatusQuery.strippingIntents(from: query).isEmpty else { return }
+        // Same for "uncategorized"/"categorized": answered locally by
+        // `searchResults`, and an AI filter would replace that answer.
+        guard VendorTypeQuery.match(query) == nil else { return }
         guard ExtractionSettings.aiConfigured else {
             semanticError = "Smart search needs an AI — connect one in Settings. Plain text search above still works."
             return
@@ -398,6 +439,19 @@ struct ReceiptsView: View {
     /// needs-review elsewhere in this app. `pulses` is the same "you're
     /// filtered" signal without the colour claim, so search's own chips
     /// (vendor type, amount, date) can use it on their existing blue capsule.
+    /// Only there while the weekend filter is on — removing the chip is
+    /// the quickest way back to every receipt.
+    @ViewBuilder
+    private var weekendChipRow: some View {
+        if weekendFilter != .all {
+            filterChip(label: weekendFilter == .weekendsOnly ? "Weekends Only" : "Weekdays Only") {
+                weekendFilter = .all
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+            .listRowSeparator(.hidden)
+        }
+    }
+
     private func filterChip(label: String, attention: Bool = false, pulses: Bool = false, pulseDelay: Double = 0, onRemove: @escaping () -> Void) -> some View {
         FilterChipView(label: label, attention: attention, pulses: pulses, pulseDelay: pulseDelay, onRemove: onRemove)
     }
@@ -857,6 +911,7 @@ struct ReceiptsView: View {
                 } else if isSearching || reviewFilterActive {
                     List {
                         categoryPillRow
+                        weekendChipRow
                         if reviewFilterActive {
                             filterChip(label: "Needs Review", attention: true, pulses: true) { reviewFilterActive = false }
                                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
@@ -920,62 +975,68 @@ struct ReceiptsView: View {
                             .listRowSeparator(.hidden)
                         } else {
                             ForEach(effectiveSearchResults) { entry in
-                                ReceiptRow(entry: entry, onReview: { editingEntry = entry },
-                                           onConfirm: { confirmReviewed(entry) },
-                                           onEdit: { editingEntry = entry },
-                                           isDuplicate: duplicateEntryIDs.contains(entry.id),
-                                           currencyCode: appCurrency.currencyCode)
+                                receiptRow(entry)
                                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                        Button(role: .destructive) {
-                                            delete(entry)
-                                        } label: {
-                                            Label("Delete", systemImage: "trash")
+                                        if !isSelecting {
+                                            Button(role: .destructive) {
+                                                delete(entry)
+                                            } label: {
+                                                Label("Delete", systemImage: "trash")
+                                            }
+                                            .tint(.red)
+                                            Button {
+                                                share([entry])
+                                            } label: {
+                                                Label("Share", systemImage: "square.and.arrow.up")
+                                            }
+                                            .tint(.indigo)
                                         }
-                                        .tint(.red)
                                     }
                                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                        Button {
-                                            editingEntry = entry
-                                        } label: {
-                                            Label("Edit", systemImage: "pencil")
-                                        }
-                                        .tint(Theme.skyBlue)
-                                        // Only surfaced when there's actually a flag to
-                                        // dismiss — this is the "the extracted data was
-                                        // fine all along" shortcut, not a general-purpose
-                                        // action that belongs on every row.
-                                        if entry.verificationStatus == .needsReview, !entry.hasAmount {
-                                            // confirmReviewed refuses a receipt
-                                            // with no amount, so offer the fix
-                                            // instead of a Confirm that does nothing.
+                                        if !isSelecting {
                                             Button {
                                                 editingEntry = entry
                                             } label: {
-                                                Label("Add Amount", systemImage: "dollarsign.circle")
+                                                Label("Edit", systemImage: "pencil")
                                             }
-                                            .tint(.orange)
-                                        } else if entry.verificationStatus == .needsReview {
-                                            Button {
-                                                confirmReviewed(entry)
-                                            } label: {
-                                                Label("Confirm", systemImage: "checkmark.circle.fill")
+                                            .tint(Theme.skyBlue)
+                                            // Only surfaced when there's actually a flag to
+                                            // dismiss — this is the "the extracted data was
+                                            // fine all along" shortcut, not a general-purpose
+                                            // action that belongs on every row.
+                                            if entry.verificationStatus == .needsReview, !entry.hasAmount {
+                                                // confirmReviewed refuses a receipt
+                                                // with no amount, so offer the fix
+                                                // instead of a Confirm that does nothing.
+                                                Button {
+                                                    editingEntry = entry
+                                                } label: {
+                                                    Label("Add Amount", systemImage: "dollarsign.circle")
+                                                }
+                                                .tint(.orange)
+                                            } else if entry.verificationStatus == .needsReview {
+                                                Button {
+                                                    confirmReviewed(entry)
+                                                } label: {
+                                                    Label("Confirm", systemImage: "checkmark.circle.fill")
+                                                }
+                                                .tint(.green)
+                                            } else {
+                                                // The inverse, and mutually
+                                                // exclusive with it: a receipt is
+                                                // either already in the review
+                                                // pile (offer the way out) or it
+                                                // isn't (offer the way in). Never
+                                                // both, so the leading swipe stays
+                                                // at two buttons.
+                                                Button {
+                                                    flagForReview(entry)
+                                                } label: {
+                                                    Label("Review Later", systemImage: "flag.fill")
+                                                }
+                                                .tint(.orange)
                                             }
-                                            .tint(.green)
-                                        } else {
-                                            // The inverse, and mutually
-                                            // exclusive with it: a receipt is
-                                            // either already in the review
-                                            // pile (offer the way out) or it
-                                            // isn't (offer the way in). Never
-                                            // both, so the leading swipe stays
-                                            // at two buttons.
-                                            Button {
-                                                flagForReview(entry)
-                                            } label: {
-                                                Label("Review Later", systemImage: "flag.fill")
-                                            }
-                                            .tint(.orange)
                                         }
                                     }
                             }
@@ -985,9 +1046,12 @@ struct ReceiptsView: View {
                 } else if filteredEntries.isEmpty {
                     List {
                         categoryPillRow
+                        weekendChipRow
                         ContentUnavailableCompatView(
                             title: "No Receipts",
-                            message: "No receipts in \(filterCategory ?? "this category") yet."
+                            message: weekendFilter == .all
+                                ? "No receipts in \(filterCategory ?? "this category") yet."
+                                : "No \(weekendFilter == .weekendsOnly ? "weekend" : "weekday") receipts\(filterCategory.map { " in \($0)" } ?? "")."
                         )
                         .listRowSeparator(.hidden)
                     }
@@ -997,6 +1061,7 @@ struct ReceiptsView: View {
                         summaryHeader
                         statusChipsRow
                         categoryPillRow
+                        weekendChipRow
                         ForEach(flatRows(from: YearGroup.build(from: filteredEntries, groupByWorkDate: groupByWorkDate))) { row in
                             rowView(for: row)
                                 // Scaled, not fixed: `listRowInsets` is the
@@ -1013,13 +1078,21 @@ struct ReceiptsView: View {
                                     bottom: row.baseVerticalInset * rowInsetScale,
                                     trailing: 16))
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    if case .entry(let entry) = row.kind {
+                                    if isSelecting {
+                                        EmptyView()
+                                    } else if case .entry(let entry) = row.kind {
                                         Button(role: .destructive) {
                                             delete(entry)
                                         } label: {
                                             Label("Delete", systemImage: "trash")
                                         }
                                         .tint(.red)
+                                        Button {
+                                            share([entry])
+                                        } label: {
+                                            Label("Share", systemImage: "square.and.arrow.up")
+                                        }
+                                        .tint(.indigo)
                                     } else if case .year(let year) = row.kind {
                                         Button(role: .destructive) {
                                             yearPendingDelete = year.id
@@ -1037,7 +1110,7 @@ struct ReceiptsView: View {
                                     }
                                 }
                                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                    if case .entry(let entry) = row.kind {
+                                    if !isSelecting, case .entry(let entry) = row.kind {
                                         Button {
                                             editingEntry = entry
                                         } label: {
@@ -1115,44 +1188,71 @@ struct ReceiptsView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Menu {
-                        // A Picker instead of two Buttons that each swap a checkmark
-                        // Label for a plain Text: SwiftUI already draws the selected
-                        // checkmark and reads it out to VoiceOver, and the section
-                        // title carries "Group By" so each row only needs to name the
-                        // date, which keeps it short enough not to wrap at large text
-                        // sizes.
-                        Picker("Group By", selection: $groupByWorkDate) {
-                            Text("Scan Date").tag(false)
-                            Text("Receipt Date").tag(true)
+                    if isSelecting {
+                        Button("Done") {
+                            isSelecting = false
+                            selectedIDs = []
                         }
-                        .pickerStyle(.inline)
-                        Divider()
-                        Button {
-                            collapsed = []
+                        .bold()
+                    } else {
+                        Menu {
+                            // A Picker instead of two Buttons that each swap a checkmark
+                            // Label for a plain Text: SwiftUI already draws the selected
+                            // checkmark and reads it out to VoiceOver, and the section
+                            // title carries "Group By" so each row only needs to name the
+                            // date, which keeps it short enough not to wrap at large text
+                            // sizes.
+                            Picker("Group By", selection: $groupByWorkDate) {
+                                Text("Scan Date").tag(false)
+                                Text("Receipt Date").tag(true)
+                            }
+                            .pickerStyle(.inline)
+                            Picker("Weekends", selection: $weekendFilter) {
+                                Text("All Days").tag(WeekendFilter.all)
+                                Text("Hide Weekends").tag(WeekendFilter.hideWeekends)
+                                Text("Weekends Only").tag(WeekendFilter.weekendsOnly)
+                            }
+                            .pickerStyle(.inline)
+                            Divider()
+                            Button {
+                                collapsed = []
+                            } label: {
+                                Label("Expand All", systemImage: "chevron.down")
+                            }
+                            Button {
+                                collapseAllToYears()
+                            } label: {
+                                Label("Collapse All", systemImage: "chevron.right")
+                            }
+                            Divider()
+                            Button {
+                                selectedIDs = []
+                                isSelecting = true
+                            } label: {
+                                Label("Select", systemImage: "checkmark.circle")
+                            }
+                            .disabled(entries.isEmpty)
+                            Button {
+                                showRecentlyDeleted = true
+                            } label: {
+                                Label("Recently Deleted", systemImage: "trash")
+                            }
+                            Divider()
+                            Button {
+                                focusNewCategoryOnOpen = false
+                                showCategories = true
+                            } label: {
+                                // Short, no ellipsis: the long "Manage Categories…" is what
+                                // hyphenated into "Manage Cate-gories" at larger text sizes,
+                                // and the "…" was wrong anyway — that glyph means the command
+                                // needs more input before acting (e.g. a dialog), but this just
+                                // opens a screen and commits nothing. The gear-on-folder icon
+                                // already says "manage", so the verb was redundant too.
+                                Label("Categories", systemImage: "folder.badge.gearshape")
+                            }
                         } label: {
-                            Label("Expand All", systemImage: "chevron.down")
+                            Label("View Options", systemImage: "line.3.horizontal")
                         }
-                        Button {
-                            collapseAllToYears()
-                        } label: {
-                            Label("Collapse All", systemImage: "chevron.right")
-                        }
-                        Divider()
-                        Button {
-                            focusNewCategoryOnOpen = false
-                            showCategories = true
-                        } label: {
-                            // Short, no ellipsis: the long "Manage Categories…" is what
-                            // hyphenated into "Manage Cate-gories" at larger text sizes,
-                            // and the "…" was wrong anyway — that glyph means the command
-                            // needs more input before acting (e.g. a dialog), but this just
-                            // opens a screen and commits nothing. The gear-on-folder icon
-                            // already says "manage", so the verb was redundant too.
-                            Label("Categories", systemImage: "folder.badge.gearshape")
-                        }
-                    } label: {
-                        Label("View Options", systemImage: "line.3.horizontal")
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -1166,7 +1266,7 @@ struct ReceiptsView: View {
                     // the feature, so gating it here makes `BillCaptureView`,
                     // `BillReviewView` and `BillItemizationService`
                     // unreachable without deleting any of them.
-                    if AppConstants.billItemizationEnabled,
+                    if !isSelecting, AppConstants.billItemizationEnabled,
                        ExtractionSettings.provider.supportsBillItemization {
                         Button {
                             if ExtractionSettings.aiConfigured {
@@ -1191,7 +1291,7 @@ struct ReceiptsView: View {
                     // `Theme`), and two of them is one too many. Nothing is
                     // lost: the capsule is larger, labelled, and opens the
                     // same menu.
-                    if !entries.isEmpty {
+                    if !entries.isEmpty, !isSelecting {
                         Menu {
                             newReceiptMenuItems
                         } label: {
@@ -1200,10 +1300,53 @@ struct ReceiptsView: View {
                         .accessibilityLabel("New Receipt")
                     }
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    if isSelecting {
+                        let visibleIDs = Set(visibleEntries.map(\.id))
+                        let allSelected = !visibleIDs.isEmpty && visibleIDs.isSubset(of: selectedIDs)
+                        Button(allSelected ? "Deselect All" : "Select All") {
+                            if allSelected {
+                                selectedIDs.subtract(visibleIDs)
+                            } else {
+                                selectedIDs.formUnion(visibleIDs)
+                            }
+                        }
+                    }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                // Stacked, not either/or: a delete from Select mode still
+                // needs its Undo while the selection bar stays up.
+                VStack(spacing: 0) {
+                    if let undoableDeletion {
+                        undoBanner(count: undoableDeletion.count)
+                    }
+                    if isSelecting {
+                        selectionBar
+                    }
+                }
             }
         }
         .sheet(item: $newReceiptSource) { source in
             NewReceiptView(source: source, onComplete: reload)
+        }
+        .sheet(item: $shareBatch) { batch in
+            ReceiptShareSheet(urls: batch.urls)
+        }
+        .sheet(isPresented: $showRecentlyDeleted, onDismiss: reload) {
+            NavigationStack {
+                RecentlyDeletedView()
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button("Done") { showRecentlyDeleted = false }
+                        }
+                    }
+            }
+        }
+        .alert("Nothing to Share", isPresented: $nothingToShare) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("There's no photo or PDF to share — receipts entered by hand don't have one.")
         }
         .fullScreenCover(isPresented: $showPaywall) {
             PaywallView(reason: .outOfFreeReceipts, onFinish: { showPaywall = false })
@@ -1297,7 +1440,7 @@ struct ReceiptsView: View {
             }
         } message: { year in
             let count = ArchiveBackupService.entries(inYear: year).count
-            Text("A full backup will be made first. Then \(count) receipt\(count == 1 ? "" : "s") from \(String(year)) — including photos — will be permanently deleted. This can only be undone by restoring that backup, and only while it still exists on this phone (the 3 most recent backups are kept).")
+            Text("A full backup will be made first. Then \(count) receipt\(count == 1 ? "" : "s") from \(String(year)) — including photos — will move to Recently Deleted, where they can be restored for \(RecentlyDeletedStore.retentionDays) days.")
         }
         .alert("Couldn't Delete Year", isPresented: Binding(
             get: { deleteYearError != nil },
@@ -1325,7 +1468,7 @@ struct ReceiptsView: View {
         } message: { monthStart in
             let (year, month) = Self.yearMonthComponents(monthStart)
             let count = ArchiveBackupService.entries(inYear: year, month: month).count
-            Text("A full backup will be made first. Then \(count) receipt\(count == 1 ? "" : "s") from \(Self.monthYearLabel(monthStart)) — including photos — will be permanently deleted. This can only be undone by restoring that backup, and only while it still exists on this phone (the 3 most recent backups are kept).")
+            Text("A full backup will be made first. Then \(count) receipt\(count == 1 ? "" : "s") from \(Self.monthYearLabel(monthStart)) — including photos — will move to Recently Deleted, where they can be restored for \(RecentlyDeletedStore.retentionDays) days.")
         }
         .alert("Couldn't Delete Month", isPresented: Binding(
             get: { deleteMonthError != nil },
@@ -1368,10 +1511,7 @@ struct ReceiptsView: View {
                 let backupURL = try ArchiveBackupService.buildFullBackup()
                 let monthEntries = ArchiveBackupService.entries(inYear: year, month: month)
                 for entry in monthEntries {
-                    SubmissionStore.removeHistory(entry)
-                    try? LocalReceiptStore.deleteEntry(
-                        category: entry.category, vendor: entry.vendor, workDate: entry.workDate,
-                        amount: entry.amount, receiptFilename: entry.receiptLink, extraFiles: entry.extraFiles)
+                    try? RecentlyDeletedStore.moveToTrash(entry)
                 }
                 await MainActor.run {
                     BackupSettings.lastBackupDate = Date()
@@ -1380,7 +1520,7 @@ struct ReceiptsView: View {
                     deleteMonthSuccessMessage = """
                         Backed up to Files → On My iPhone → Receipts4Tax → Backups → \(backupURL.lastPathComponent)
 
-                        Deleted \(monthEntries.count) receipt\(monthEntries.count == 1 ? "" : "s") for \(label).
+                        Moved \(monthEntries.count) receipt\(monthEntries.count == 1 ? "" : "s") for \(label) to Recently Deleted.
                         """
                 }
             } catch {
@@ -1406,10 +1546,7 @@ struct ReceiptsView: View {
                 let backupURL = try ArchiveBackupService.buildFullBackup()
                 let yearEntries = ArchiveBackupService.entries(inYear: year)
                 for entry in yearEntries {
-                    SubmissionStore.removeHistory(entry)
-                    try? LocalReceiptStore.deleteEntry(
-                        category: entry.category, vendor: entry.vendor, workDate: entry.workDate,
-                        amount: entry.amount, receiptFilename: entry.receiptLink, extraFiles: entry.extraFiles)
+                    try? RecentlyDeletedStore.moveToTrash(entry)
                 }
                 await MainActor.run {
                     BackupSettings.lastBackupDate = Date()
@@ -1418,7 +1555,7 @@ struct ReceiptsView: View {
                     deleteYearSuccessMessage = """
                         Backed up to Files → On My iPhone → Receipts4Tax → Backups → \(backupURL.lastPathComponent)
 
-                        Deleted \(yearEntries.count) receipt\(yearEntries.count == 1 ? "" : "s") for \(year).
+                        Moved \(yearEntries.count) receipt\(yearEntries.count == 1 ? "" : "s") for \(year) to Recently Deleted.
                         """
                 }
             } catch {
@@ -1536,19 +1673,144 @@ struct ReceiptsView: View {
     }
 
     /// Runs off the main thread — same reasoning as `DuplicateReviewView
-    /// .delete`: `LocalReceiptStore.deleteEntry` rewrites the category's CSV
+    /// .delete`: `RecentlyDeletedStore.moveToTrash` rewrites the category's CSV
     /// through `NSFileCoordinator`, which can genuinely stall for a few
     /// seconds under contention (e.g. the Files app browsing the same
     /// folder). Calling it synchronously from the swipe action froze the
     /// whole screen for however long that took.
+    ///
+    /// Deleted receipts go to Recently Deleted, and the Undo banner offers
+    /// them straight back for a few seconds.
     private func delete(_ entry: HistoryEntry) {
+        delete([entry])
+    }
+
+    private func delete(_ toDelete: [HistoryEntry]) {
         Task {
-            SubmissionStore.removeHistory(entry)
-            try? LocalReceiptStore.deleteEntry(
-                category: entry.category, vendor: entry.vendor, workDate: entry.workDate,
-                amount: entry.amount, receiptFilename: entry.receiptLink, extraFiles: entry.extraFiles)
-            await MainActor.run { reload() }
+            let deleted = toDelete.filter { (try? RecentlyDeletedStore.moveToTrash($0)) != nil }
+            await MainActor.run {
+                selectedIDs.subtract(deleted.map(\.id))
+                reload()
+                if !deleted.isEmpty { offerUndo(for: deleted) }
+            }
         }
+    }
+
+    private func offerUndo(for deleted: [HistoryEntry]) {
+        withAnimation { undoableDeletion = deleted }
+        UIAccessibility.post(notification: .announcement,
+                             argument: deleted.count == 1 ? "Receipt deleted" : "\(deleted.count) receipts deleted")
+        undoDismissTask?.cancel()
+        undoDismissTask = Task {
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run { withAnimation { undoableDeletion = nil } }
+        }
+    }
+
+    private func undoDeletion() {
+        guard let deleted = undoableDeletion else { return }
+        undoDismissTask?.cancel()
+        withAnimation { undoableDeletion = nil }
+        let ids = Set(deleted.map(\.id))
+        Task {
+            let items = RecentlyDeletedStore.items().filter { ids.contains($0.id) }
+            let categories = RecentlyDeletedStore.restore(items)
+            await MainActor.run {
+                for category in categories { categoryStore.add(category) }
+                reload()
+            }
+        }
+    }
+
+    private func share(_ toShare: [HistoryEntry]) {
+        let urls = ReceiptSharing.prepareFiles(for: toShare)
+        if urls.isEmpty {
+            nothingToShare = true
+        } else {
+            shareBatch = ReceiptShareBatch(urls: urls)
+        }
+    }
+
+    /// The receipts Select All acts on: whatever the current search or
+    /// category filter is showing.
+    private var visibleEntries: [HistoryEntry] {
+        isSearching || reviewFilterActive ? effectiveSearchResults : filteredEntries
+    }
+
+    /// Selected receipts in list order.
+    private var selectedEntries: [HistoryEntry] {
+        entries.filter { selectedIDs.contains($0.id) }
+    }
+
+    @ViewBuilder
+    private func receiptRow(_ entry: HistoryEntry) -> some View {
+        let row = ReceiptRow(entry: entry, onReview: { editingEntry = entry },
+                             onConfirm: { confirmReviewed(entry) },
+                             onEdit: { editingEntry = entry },
+                             isDuplicate: duplicateEntryIDs.contains(entry.id),
+                             currencyCode: appCurrency.currencyCode)
+        if isSelecting {
+            let isSelected = selectedIDs.contains(entry.id)
+            Button {
+                if isSelected { selectedIDs.remove(entry.id) } else { selectedIDs.insert(entry.id) }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(isSelected ? Theme.actionBlue : Color.secondary)
+                        .accessibilityHidden(true)
+                    // The row's own taps (preview, Looks Good, …) are off
+                    // while selecting — the whole row is the toggle.
+                    row.allowsHitTesting(false)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        } else {
+            row
+        }
+    }
+
+    private var selectionBar: some View {
+        HStack {
+            Button {
+                share(selectedEntries)
+            } label: {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+            .disabled(selectedIDs.isEmpty)
+            Spacer()
+            Text(selectedIDs.isEmpty ? "Select Receipts" : "\(selectedIDs.count) Selected")
+                .font(.subheadline.weight(.semibold))
+            Spacer()
+            Button(role: .destructive) {
+                delete(selectedEntries)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .disabled(selectedIDs.isEmpty)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(.bar)
+    }
+
+    private func undoBanner(count: Int) -> some View {
+        HStack {
+            Text(count == 1 ? "Receipt deleted" : "\(count) receipts deleted")
+                .font(.subheadline)
+            Spacer()
+            Button("Undo", action: undoDeletion)
+                .font(.subheadline.weight(.semibold))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     /// Dismisses a `.needsReview` flag in place — for when the tester looks
@@ -1608,11 +1870,7 @@ struct ReceiptsView: View {
             HeaderRow(label: day.label, font: .subheadline.bold(), level: 2,
                      isExpanded: expandedBinding(for: row.id))
         case .entry(let entry):
-            ReceiptRow(entry: entry, onReview: { editingEntry = entry },
-                       onConfirm: { confirmReviewed(entry) },
-                       onEdit: { editingEntry = entry },
-                       isDuplicate: duplicateEntryIDs.contains(entry.id),
-                       currencyCode: appCurrency.currencyCode)
+            receiptRow(entry)
         }
     }
 

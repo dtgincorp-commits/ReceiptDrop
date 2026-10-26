@@ -2481,6 +2481,30 @@ final class ReceiptStatusQueryTests: XCTestCase {
     }
 }
 
+// MARK: - "uncategorized" / "categorized" searches (vendor type)
+
+final class VendorTypeQueryTests: XCTestCase {
+
+    func testUncategorizedMatchesUntypedNotTyped() {
+        // "uncategorized" contains "categorized" — must not read as typed.
+        XCTAssertEqual(VendorTypeQuery.match("uncategorized"), .untyped)
+        XCTAssertEqual(VendorTypeQuery.match("  Uncategorised Receipts "), .untyped)
+        XCTAssertEqual(VendorTypeQuery.match("unclassified"), .untyped)
+    }
+
+    func testCategorizedMatchesTyped() {
+        XCTAssertEqual(VendorTypeQuery.match("categorized"), .typed)
+        XCTAssertEqual(VendorTypeQuery.match("Categorized receipts"), .typed)
+    }
+
+    func testOnlyWholeQueryMatches() {
+        // A vendor that happens to contain the word stays a vendor search.
+        XCTAssertNil(VendorTypeQuery.match("Classified Ads"))
+        XCTAssertNil(VendorTypeQuery.match("uncategorized over 50"))
+        XCTAssertNil(VendorTypeQuery.match(""))
+    }
+}
+
 // MARK: - Coarser date passes must not rescue a rejected specific date
 //
 // Adding the named-month, relative-period and bare-year passes created a

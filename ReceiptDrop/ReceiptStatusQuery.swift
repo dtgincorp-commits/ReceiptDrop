@@ -67,3 +67,40 @@ enum ReceiptStatusQuery {
         return normalized.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
+
+/// Recognises "uncategorized" / "categorized" searches — whether a receipt
+/// has a vendor type yet (`HistoryEntry.vendorType`: restaurant, fuel, …),
+/// the same thing Settings → "Classify Untyped Receipts" fills in. Plain
+/// text search had nothing to match these words against, and the AI parse
+/// has no field for "has no type", so both came back empty.
+///
+/// Unlike `ReceiptStatusQuery` this replaces the results rather than adding
+/// a banner, so it only fires when the WHOLE query is one of these words
+/// (optionally followed by "receipts") — a vendor search like "Classified
+/// Ads" must still find that vendor.
+enum VendorTypeQuery {
+    enum Match {
+        /// No vendor type yet.
+        case untyped
+        /// Has a vendor type.
+        case typed
+    }
+
+    private static let untypedPhrases: Set<String> = [
+        "uncategorized", "uncategorised", "not categorized", "not categorised",
+        "unclassified", "not classified", "untyped", "no type",
+    ]
+    private static let typedPhrases: Set<String> = [
+        "categorized", "categorised", "classified", "typed",
+    ]
+
+    static func match(_ query: String) -> Match? {
+        var normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        for suffix in [" receipts", " receipt"] where normalized.hasSuffix(suffix) {
+            normalized = String(normalized.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
+        }
+        if untypedPhrases.contains(normalized) { return .untyped }
+        if typedPhrases.contains(normalized) { return .typed }
+        return nil
+    }
+}

@@ -30,6 +30,8 @@ struct ReceiptDropApp: App {
         // Keep receipt images off iCloud/device backups — enforce, don't just
         // advise. Runs every launch so the flag survives folder recreation.
         LocalReceiptStore.excludeReceiptsFromBackup()
+        // Erases anything in Recently Deleted past its 30 days.
+        RecentlyDeletedStore.purgeExpired()
         // Must happen before the app finishes launching — BGTaskScheduler
         // rejects a registration made any later.
         OvernightProcessingService.register()

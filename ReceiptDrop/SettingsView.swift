@@ -234,6 +234,11 @@ struct SettingsView: View {
                     } label: {
                         Label("Archive & Backup", systemImage: "archivebox")
                     }
+                    NavigationLink {
+                        RecentlyDeletedView()
+                    } label: {
+                        Label("Recently Deleted", systemImage: "trash")
+                    }
                 }
 
                 #if DEBUG
@@ -996,7 +1001,7 @@ struct ArchiveBackupView: View {
                 performDelete(label: scope.label, entries: scope.entries)
             }
         } message: { scope in
-            Text("A full backup will be made first. Then \(scope.entries.count) receipt\(scope.entries.count == 1 ? "" : "s") from \(scope.label) — including photos — will be permanently deleted. This can only be undone by restoring that backup, and only while it still exists on this phone (the 3 most recent backups are kept).")
+            Text("A full backup will be made first. Then \(scope.entries.count) receipt\(scope.entries.count == 1 ? "" : "s") from \(scope.label) — including photos — will move to Recently Deleted, where they can be restored for \(RecentlyDeletedStore.retentionDays) days. To free up space now, empty Recently Deleted afterwards.")
         }
         // The on-phone list used to restore on a single tap while the
         // Files-import path (above) always confirmed first — the easiest
@@ -1347,7 +1352,7 @@ struct ArchiveBackupView: View {
         } header: {
             Text("Delete Receipts")
         } footer: {
-            Text("Permanently deletes every receipt and photo in the selected period. A full backup is made first — only the 3 most recent are kept on this phone.")
+            Text("Moves every receipt and photo in the selected period to Recently Deleted, which erases them after \(RecentlyDeletedStore.retentionDays) days. A full backup is made first — only the 3 most recent are kept on this phone.")
         }
     }
 
@@ -1366,10 +1371,7 @@ struct ArchiveBackupView: View {
             do {
                 let backupURL = try ArchiveBackupService.buildFullBackup()
                 for entry in entries {
-                    SubmissionStore.removeHistory(entry)
-                    try? LocalReceiptStore.deleteEntry(
-                        category: entry.category, vendor: entry.vendor, workDate: entry.workDate,
-                        amount: entry.amount, receiptFilename: entry.receiptLink, extraFiles: entry.extraFiles)
+                    try? RecentlyDeletedStore.moveToTrash(entry)
                 }
                 await MainActor.run {
                     BackupSettings.lastBackupDate = Date()
@@ -1378,7 +1380,7 @@ struct ArchiveBackupView: View {
                     deleteMonth = nil
                     lastBackupDate = BackupSettings.lastBackupDate
                     localBackups = LocalReceiptStore.listBackups()
-                    deleteMessage = "Backed up to \(Self.backupsFilesPath) → \(backupURL.lastPathComponent). Deleted \(entries.count) receipt\(entries.count == 1 ? "" : "s") for \(label)."
+                    deleteMessage = "Backed up to \(Self.backupsFilesPath) → \(backupURL.lastPathComponent). Moved \(entries.count) receipt\(entries.count == 1 ? "" : "s") for \(label) to Recently Deleted."
                 }
             } catch {
                 await MainActor.run {

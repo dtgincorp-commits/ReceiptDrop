@@ -217,7 +217,7 @@ struct DuplicateReviewView: View {
         NotificationCenter.default.post(name: .receiptDropDidUpdateHistory, object: nil)
     }
 
-    /// Runs off the main thread — `LocalReceiptStore.deleteEntry` rewrites
+    /// Runs off the main thread — `RecentlyDeletedStore.moveToTrash` rewrites
     /// the category's CSV through `NSFileCoordinator`, which can block for
     /// real seconds under contention. Calling it directly from the button
     /// action (as this used to) froze the whole screen with no feedback for
@@ -226,10 +226,7 @@ struct DuplicateReviewView: View {
         guard !deletingIDs.contains(entry.id) else { return }
         deletingIDs.insert(entry.id)
         Task {
-            SubmissionStore.removeHistory(entry)
-            try? LocalReceiptStore.deleteEntry(
-                category: entry.category, vendor: entry.vendor, workDate: entry.workDate,
-                amount: entry.amount, receiptFilename: entry.receiptLink, extraFiles: entry.extraFiles)
+            try? RecentlyDeletedStore.moveToTrash(entry)
             await MainActor.run {
                 deletingIDs.remove(entry.id)
                 // Remove this entry from every group that referenced it, and

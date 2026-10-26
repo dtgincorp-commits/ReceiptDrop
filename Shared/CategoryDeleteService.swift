@@ -34,12 +34,7 @@ enum CategoryDeleteService {
             .filter { $0.category.caseInsensitiveCompare(category) == .orderedSame }
 
         for entry in entries {
-            SubmissionStore.removeHistory(entry)
-            // Keyed off `entry.category`, not `category` — the CSV and files
-            // live under whatever name the receipt actually carries.
-            try? LocalReceiptStore.deleteEntry(
-                category: entry.category, vendor: entry.vendor, workDate: entry.workDate,
-                amount: entry.amount, receiptFilename: entry.receiptLink, extraFiles: entry.extraFiles)
+            try? RecentlyDeletedStore.moveToTrash(entry)
         }
 
         CategoryStore.shared.remove(named: category)

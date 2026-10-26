@@ -47,6 +47,7 @@ struct CategoriesView: View {
     @State private var isDeletingCategory = false
     @State private var deleteMessage: String?
     @State private var deleteError: String?
+    @State private var categoryToShare: String?
 
     var body: some View {
         Form {
@@ -60,6 +61,16 @@ struct CategoriesView: View {
                             Spacer()
                             Text("\(receiptCount(for: category))")
                                 .foregroundStyle(.secondary)
+                        }
+                    }
+                    // A long-press menu rather than a swipe action: adding
+                    // `.swipeActions` here would replace `.onDelete`'s
+                    // swipe-to-delete below.
+                    .contextMenu {
+                        Button {
+                            categoryToShare = category
+                        } label: {
+                            Label("Share Category…", systemImage: "square.and.arrow.up")
                         }
                     }
                 }
@@ -100,7 +111,7 @@ struct CategoriesView: View {
 
                         These are ordinary files: open, copy, or back them up yourself anytime, no proprietary format required.
 
-                        Swipe left on a category to delete it.
+                        Swipe left on a category to delete it. Touch and hold one to share all its receipts.
 
                         Tap a category to see its receipt count and maintenance actions — rename, merge, rebuild its log, or open its CSV.
                         """,
@@ -114,6 +125,7 @@ struct CategoriesView: View {
         .navigationTitle("Categories")
         .navigationBarTitleDisplayMode(.inline)
         .settingsInfoSheet(topic: $infoTopic)
+        .categoryShare($categoryToShare)
         .onAppear {
             reloadHistory()
             if focusNewCategoryOnAppear {
@@ -146,7 +158,7 @@ struct CategoriesView: View {
 
                     Delete Category Only removes just the label — the receipts stay in your history and still show under All, but with no filter for this category.
 
-                    Deleting the receipts too can't be undone except by restoring the full backup that's made first.
+                    Deleted receipts go to Recently Deleted for \(RecentlyDeletedStore.retentionDays) days, and a full backup is made first.
                     """)
             }
         }
@@ -183,7 +195,7 @@ struct CategoriesView: View {
                 await MainActor.run {
                     isDeletingCategory = false
                     pendingDelete = nil
-                    deleteMessage = "Backed up to Files → On My iPhone → Receipts4Tax → Backups → \(summary.backupFilename). Deleted \(name) and \(summary.receiptsDeleted) receipt\(summary.receiptsDeleted == 1 ? "" : "s")."
+                    deleteMessage = "Backed up to Files → On My iPhone → Receipts4Tax → Backups → \(summary.backupFilename). Deleted \(name) and moved \(summary.receiptsDeleted) receipt\(summary.receiptsDeleted == 1 ? "" : "s") to Recently Deleted."
                     // Refreshes this screen's own cached history immediately
                     // (rather than waiting for the next appear/foreground)
                     // and lets any other observer — Receipts underneath this
@@ -254,6 +266,7 @@ struct CategoryDetailView: View {
     /// (every alert message, every keystroke in the description field).
     @State private var history: [HistoryEntry] = []
     @State private var descriptionInput: String
+    @State private var categoryToShare: String?
     @State private var showRebuildConfirm = false
     @State private var rebuildMessage: String?
     @State private var missingCSVAlert = false
@@ -374,8 +387,13 @@ struct CategoryDetailView: View {
                 } label: {
                     Label("Open \(category) folder in Files", systemImage: "folder")
                 }
+                Button {
+                    categoryToShare = category
+                } label: {
+                    Label("Share \(category)…", systemImage: "square.and.arrow.up")
+                }
             } footer: {
-                Text("Browse every file in this category, including receipt photos.")
+                Text("Browse every file in this category, or send them all to someone.")
             }
 
             Section {
@@ -480,6 +498,7 @@ struct CategoryDetailView: View {
             }
         }
         .navigationTitle(category)
+        .categoryShare($categoryToShare)
         .navigationBarTitleDisplayMode(.inline)
         .settingsInfoSheet(topic: $infoTopic)
         .onAppear(perform: reloadHistory)

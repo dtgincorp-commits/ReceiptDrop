@@ -416,17 +416,36 @@ enum LocalReceiptStore {
     /// editing a receipt needs to read them back out first to prefill the form.
     static func comments(category: String, vendor: String, workDate: String,
                         amount: String, receiptFilename: String) -> String {
+        let fields = rowFields(category: category, vendor: vendor, workDate: workDate,
+                               amount: amount, receiptFilename: receiptFilename)
+        return fields?[3] ?? ""
+    }
+
+    /// The whole parsed CSV row matching the given fields (at least 5 fields:
+    /// vendor, workDate, amount, comments, receiptFilename, then scannedDate
+    /// when present), or nil if there's no such row. Recently Deleted keeps
+    /// this so a restore puts back exactly the row that was removed —
+    /// Comments and scan date included, which `HistoryEntry` doesn't carry.
+    static func rowFields(category: String, vendor: String, workDate: String,
+                          amount: String, receiptFilename: String) -> [String]? {
         guard let csvURL = existingLogURL(category: category),
-              let text = try? String(contentsOf: csvURL, encoding: .utf8) else { return "" }
+              let text = try? String(contentsOf: csvURL, encoding: .utf8) else { return nil }
         let lines = text.split(separator: "\n", omittingEmptySubsequences: true)
         for line in lines.dropFirst() {
             let fields = parseCSVLine(line)
             guard fields.count >= 5 else { continue }
             if fields[0] == vendor, fields[1] == workDate, fields[2] == amount, fields[4] == receiptFilename {
-                return fields[3]
+                return fields
             }
         }
-        return ""
+        return nil
+    }
+
+    /// Puts one row back into the category's Documents CSV — a no-op if an
+    /// identical row is already there (same matching as `mergeCSVRows`,
+    /// which this goes through), so restoring twice can't double it up.
+    static func restoreRow(_ fields: [String], category: String) throws {
+        try mergeCSVRows(category: category, csvText: csvRow(AppConstants.sheetHeader) + csvRow(fields))
     }
 
     /// One-pass Comments lookup for the Receipts list's per-receipt summary
