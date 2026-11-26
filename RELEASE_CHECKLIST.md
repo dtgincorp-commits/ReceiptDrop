@@ -7,7 +7,7 @@ Working plan to take ReceiptDrop (Receipts4Tax) from TestFlight to a
 Tracked in git (first added in `59aed16`); commit updates to it. Companion to `NICKHIL_HANDOFF.md`
 (ship pipeline) and `README.md` (identifiers/branches).
 
-**Last updated: 2026-10-14.** Keep this file current — an out-of-date copy
+**Last updated: 2026-11-26.** Keep this file current — an out-of-date copy
 of it once produced a "next steps" list full of finished work.
 
 **Decisions locked:** Free download, first 25 receipts free (lifetime), then
@@ -226,6 +226,18 @@ Owner: **Neeraj (Admin)**. Draft copy is in `APP_STORE_LISTING.md`.
 - ☐ **Upload 1.0.1 (2)**: Xcode → Window → Organizer → the 2026-10-14
   archive → Distribute App → App Store Connect → Upload.
 - ☑ Pushed `main` to GitHub 2026-10-14 (71 commits, up to `c0bcc96`).
+- ◐ **2026-11-26: TestFlight build 1.0.1 (3)** from `feature/recently-deleted-and-share`
+  (`c64742b`: Recently Deleted/sharing/weekend, notes, per-receipt currency,
+  travel currency check, home-currency conversion). 571 tests pass. Archive:
+  `~/Library/Developer/Xcode/Archives/2026-11-26/ReceiptDrop 1.0.1 (3).xcarchive`
+  (checked: no StoreKit file, no demo data). **Upload blocked:** `xcodebuild
+  -exportArchive` failed with "PLA Update available" + "No signing
+  certificate iOS Distribution" — the Account Holder must accept the updated
+  Program License Agreement (developer.apple.com/account) first; then upload
+  from Organizer (or rerun the export). When submitting 1.0.1 to the App
+  Store, **choose the build deliberately**: (2) is without these features,
+  (3) has them. New in (3): the app calls api.frankfurter.dev for exchange
+  rates (date + currency codes only, no user data).
 - ☑ App Store Connect's version page reads **1.0.1** (seen 2026-10-14).
 - ☑ 2026-10-14 (Claude, via Chrome): version page filled in from
   `APP_STORE_LISTING.md` and saved; "Sign-in required" unticked; release
