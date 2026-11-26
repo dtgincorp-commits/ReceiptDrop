@@ -10,4 +10,16 @@ enum Theme {
     /// screen (the floating "New Receipt" button), so it reads as *the* thing
     /// to tap rather than blending into the sky-blue used for ordinary accents.
     static let actionBlue = Color(red: 0.039, green: 0.518, blue: 1.0)
+    /// Marks receipts dated on a Saturday or Sunday (the SAT/SUN badge and
+    /// the row tint) — teal because no other row state uses it.
+    static let weekend = Color.teal
+    /// The user's own note on a receipt: a warm amber-to-coral "sunset"
+    /// gradient, used for the faint fill behind the note (its quote mark is
+    /// `weekend`, its border `skyBlueBright`).
+    /// Warm, but pinker than the review orange so the two don't blur, and
+    /// unlike plain yellow it doesn't go muddy olive at low opacity in dark
+    /// mode.
+    static let noteGradient = LinearGradient(
+        colors: [Color(red: 1.0, green: 0.70, blue: 0.28), Color(red: 1.0, green: 0.42, blue: 0.54)],
+        startPoint: .leading, endPoint: .trailing)
 }

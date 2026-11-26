@@ -163,6 +163,13 @@ struct ExtractedReceipt {
     /// an on-device model later — the HITL flow downstream is the same.
     let needsReview: Bool
     let reviewReason: String
+    /// ISO 4217 code the receipt is in ("INR"), or empty when nothing on it
+    /// said — the save path then stamps the user's own currency instead.
+    var currency: String = ""
+    /// True when `currency` came from the receipt's own text (a ₹, "Rs.",
+    /// a GSTIN) rather than the model's opinion — settled, so the travel
+    /// check (`TravelCurrency`) never asks about it.
+    var currencyIsPrinted: Bool = false
 
     /// How old a date has to be before it is treated as impossible rather
     /// than merely surprising — the second, harder tier above the existing
@@ -419,7 +426,7 @@ struct ExtractedReceipt {
 
     static func build(vendor: String, rawWorkDate: String, amount: String, comments: String,
                       rawVendorType: String, modelReportedLowConfidence: Bool, modelReason: String,
-                      sourceText: String? = nil) -> ExtractedReceipt {
+                      sourceText: String? = nil, modelCurrency: String = "") -> ExtractedReceipt {
         // A model sometimes writes the amount as money ("$50.00", "1,234.50").
         // Taken as-is, that failed every `Double(amount)` below — flagged
         // "Amount missing or unreadable" though it was read fine — and was
@@ -941,7 +948,19 @@ struct ExtractedReceipt {
             comments: comments,
             vendorType: resolvedVendorType,
             needsReview: needsReview,
-            reviewReason: reason)
+            reviewReason: reason,
+            currency: Self.resolveCurrency(modelCurrency: modelCurrency, sourceText: sourceText),
+            currencyIsPrinted: sourceText.flatMap(AppCurrency.detectCode(in:)) != nil)
+    }
+
+    /// The printed text wins over the model when it names a currency
+    /// outright (₹, "Rs.", €): a model asked about a receipt with a "$"-free
+    /// total can still default to USD, but "Rs. 5,120.00" can't be misread.
+    /// The model's answer covers what text can't — a photo sent with no OCR
+    /// text, or a receipt whose only clue is a "$" and an address.
+    static func resolveCurrency(modelCurrency: String, sourceText: String?) -> String {
+        if let sourceText, let printed = AppCurrency.detectCode(in: sourceText) { return printed }
+        return AppCurrency.normalizedCode(modelCurrency) ?? ""
     }
 }
 
@@ -1663,14 +1682,7 @@ enum RestoreService {
 
         if let targetCategory {
             CategoryStore.shared.add(targetCategory)
-            backupEntries = backupEntries.map { entry in
-                HistoryEntry(
-                    id: entry.id, category: targetCategory, vendor: entry.vendor,
-                    workDate: entry.workDate, amount: entry.amount,
-                    receiptLink: entry.receiptLink, timestamp: entry.timestamp,
-                    verificationStatus: entry.verificationStatus, reviewReason: entry.reviewReason,
-                    extraFiles: entry.extraFiles, vendorType: entry.vendorType)
-            }
+            backupEntries = backupEntries.map { $0.withCategory(targetCategory) }
         }
 
         // Backfill the category list from the entries themselves, not just
@@ -1830,6 +1842,38 @@ struct HistoryEntry: Codable, Identifiable {
     let timestamp: Date
     var verificationStatus: VerificationStatus = .none
     var reviewReason: String = ""
+    /// The user's own free-text reminder on any receipt ("ask Sam if this
+    /// was the client lunch"). Private: History-only like `reviewReason`,
+    /// never written to the CSV, unlike Comments, which is the AI summary
+    /// that goes to the accountant. Independent of the review flag. It can
+    /// be written when setting a receipt aside, but confirming the receipt
+    /// leaves the note alone.
+    var note: String = ""
+    /// ISO 4217 code of the currency this receipt was paid in ("INR").
+    /// Empty for receipts saved before this field existed — those show in
+    /// the user's Currency setting, exactly as they always did; see
+    /// `displayCurrencyCode`. Also written to the CSV's Currency column, so
+    /// the export says which amounts aren't dollars.
+    var currencyCode: String = ""
+    /// True when `currencyCode` is the app's best guess rather than
+    /// something the receipt or the user said — a receipt with only a "$"
+    /// (or no symbol) scanned abroad. The row shows "Currency guessed" until
+    /// the user confirms it, and it isn't converted for totals until then,
+    /// so a wrong guess can't quietly inflate one. See `TravelCurrency`.
+    var currencyGuessed: Bool = false
+    /// This receipt's amount in the user's home currency (`convertedCode`),
+    /// for totals that would otherwise add rupees to dollars. Empty when
+    /// the receipt is already in the home currency, or not converted yet.
+    /// Worked out once, at the rate on the receipt's date
+    /// (`CurrencyConversionService`), so totals don't drift as rates move.
+    var convertedAmount: String = ""
+    /// The currency `convertedAmount` is in. A conversion made for an old
+    /// home currency (the user changed the setting) is stale and redone.
+    var convertedCode: String = ""
+    /// True when the user typed `convertedAmount` in themselves — what the
+    /// card actually charged, fees and all — rather than the estimate.
+    /// Never overwritten by a fresh estimate.
+    var convertedIsActual: Bool = false
     /// Extra photos/PDFs attached after the fact (e.g. a second page or a
     /// warranty slip), beyond the primary `receiptLink`. Purely supplemental —
     /// never sent to Claude, never written to the CSV. Filenames live in the
@@ -1866,10 +1910,52 @@ struct HistoryEntry: Codable, Identifiable {
     /// this rather than `Double(amount)`, which silently dropped the second.
     var amountValue: Double? { DuplicateDetectionService.amountValue(amount) }
 
+    /// The currency to show this receipt's amount in: its own, or — for a
+    /// receipt from before currencies were recorded — the user's setting.
+    func displayCurrencyCode(fallback: AppCurrency = .current) -> String {
+        currencyCode.isEmpty ? fallback.resolvedCode : currencyCode
+    }
+
+    /// This receipt's amount in `home`, for a total in that currency: the
+    /// amount itself when it's already in `home`, the conversion when one
+    /// was made to `home`, otherwise nil — not convertible yet, and kept
+    /// out of the total rather than added at face value.
+    func amount(in home: String, fallback: AppCurrency = .current) -> Double? {
+        if displayCurrencyCode(fallback: fallback) == home { return amountValue }
+        guard convertedCode == home else { return nil }
+        return DuplicateDetectionService.amountValue(convertedAmount)
+    }
+
+    /// True for a receipt in a foreign currency that has an amount, a
+    /// settled currency, and no conversion to `home` yet.
+    func needsConversion(to home: String) -> Bool {
+        !currencyCode.isEmpty && currencyCode != home && !currencyGuessed
+            && amountValue != nil && convertedCode != home
+    }
+
+    /// The same receipt filed under another category, every other field kept.
+    func withCategory(_ newCategory: String) -> HistoryEntry {
+        var copy = HistoryEntry(id: id, category: newCategory, vendor: vendor, workDate: workDate,
+                                amount: amount, receiptLink: receiptLink, timestamp: timestamp)
+        copy.verificationStatus = verificationStatus
+        copy.reviewReason = reviewReason
+        copy.note = note
+        copy.currencyCode = currencyCode
+        copy.currencyGuessed = currencyGuessed
+        copy.convertedAmount = convertedAmount
+        copy.convertedCode = convertedCode
+        copy.convertedIsActual = convertedIsActual
+        copy.extraFiles = extraFiles
+        copy.vendorType = vendorType
+        copy.fileHash = fileHash
+        return copy
+    }
+
     init(id: UUID = UUID(), category: String, vendor: String, workDate: String, amount: String,
          receiptLink: String, timestamp: Date,
          verificationStatus: VerificationStatus = .none, reviewReason: String = "",
-         extraFiles: [String] = [], vendorType: String = "", fileHash: String = "") {
+         extraFiles: [String] = [], vendorType: String = "", fileHash: String = "",
+         note: String = "", currencyCode: String = "", currencyGuessed: Bool = false) {
         self.id = id
         self.category = category
         self.vendor = vendor
@@ -1882,13 +1968,17 @@ struct HistoryEntry: Codable, Identifiable {
         self.extraFiles = extraFiles
         self.vendorType = vendorType
         self.fileHash = fileHash
+        self.note = note
+        self.currencyCode = currencyCode
+        self.currencyGuessed = currencyGuessed
     }
 
     // Custom Decodable so history persisted before these fields existed
     // (App Group UserDefaults) still decodes, defaulting to `.none`/empty.
     private enum CodingKeys: String, CodingKey {
         case id, category, vendor, workDate, amount, receiptLink, timestamp
-        case verificationStatus, reviewReason, extraFiles, vendorType, fileHash
+        case verificationStatus, reviewReason, extraFiles, vendorType, fileHash, note, currencyCode
+        case currencyGuessed, convertedAmount, convertedCode, convertedIsActual
     }
 
     init(from decoder: Decoder) throws {
@@ -1905,6 +1995,12 @@ struct HistoryEntry: Codable, Identifiable {
         extraFiles = try container.decodeIfPresent([String].self, forKey: .extraFiles) ?? []
         vendorType = try container.decodeIfPresent(String.self, forKey: .vendorType) ?? ""
         fileHash = try container.decodeIfPresent(String.self, forKey: .fileHash) ?? ""
+        note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+        currencyCode = try container.decodeIfPresent(String.self, forKey: .currencyCode) ?? ""
+        currencyGuessed = try container.decodeIfPresent(Bool.self, forKey: .currencyGuessed) ?? false
+        convertedAmount = try container.decodeIfPresent(String.self, forKey: .convertedAmount) ?? ""
+        convertedCode = try container.decodeIfPresent(String.self, forKey: .convertedCode) ?? ""
+        convertedIsActual = try container.decodeIfPresent(Bool.self, forKey: .convertedIsActual) ?? false
     }
 }
 

@@ -152,6 +152,77 @@ final class ReviewLaterTests: XCTestCase {
         XCTAssertEqual(stored.reviewReason, "")
     }
 
+    // MARK: - The user's note
+
+    func testFlagForReviewStoresTheUsersNote() throws {
+        let entry = makeStoredEntry()
+
+        SubmissionPipeline.flagForReview(entry, note: "  Ask Sam if this was the client lunch ")
+
+        let stored = try XCTUnwrap(reloaded(entry))
+        XCTAssertEqual(stored.verificationStatus, .needsReview)
+        XCTAssertEqual(stored.reviewReason, userFlaggedReviewReason)
+        XCTAssertEqual(stored.note, "Ask Sam if this was the client lunch")
+    }
+
+    /// The automatic reason still wins `reviewReason`, but the note is the
+    /// user's own and is kept beside it rather than dropped.
+    func testANoteIsKeptAlongsideAnAutomaticReason() throws {
+        let entry = makeStoredEntry(status: .needsReview, reason: "Amount doesn't appear on the receipt")
+
+        SubmissionPipeline.flagForReview(entry, note: "Pump receipt, check card statement")
+
+        let stored = try XCTUnwrap(reloaded(entry))
+        XCTAssertEqual(stored.reviewReason, "Amount doesn't appear on the receipt")
+        XCTAssertEqual(stored.note, "Pump receipt, check card statement")
+    }
+
+    func testSetNoteEditsAndRemovesTheNoteWithoutTouchingTheFlag() throws {
+        let flagged = SubmissionPipeline.flagForReview(makeStoredEntry(), note: "first")
+
+        let edited = SubmissionPipeline.setNote(flagged, "second")
+        XCTAssertEqual(try XCTUnwrap(reloaded(flagged)).note, "second")
+
+        SubmissionPipeline.setNote(edited, "   ")
+        let stored = try XCTUnwrap(reloaded(flagged))
+        XCTAssertEqual(stored.note, "")
+        XCTAssertEqual(stored.verificationStatus, .needsReview)
+        XCTAssertEqual(stored.reviewReason, userFlaggedReviewReason)
+    }
+
+    /// Any receipt can carry a note, flagged or not.
+    func testSetNoteOnACleanReceiptDoesNotFlagIt() throws {
+        let entry = makeStoredEntry()
+
+        SubmissionPipeline.setNote(entry, "warranty until 2028")
+
+        let stored = try XCTUnwrap(reloaded(entry))
+        XCTAssertEqual(stored.note, "warranty until 2028")
+        XCTAssertEqual(stored.verificationStatus, .none)
+        XCTAssertEqual(stored.reviewReason, "")
+    }
+
+    /// The note is a reminder, not part of the review — clearing the flag
+    /// leaves it in place.
+    func testConfirmReviewedKeepsTheNote() throws {
+        let flagged = SubmissionPipeline.flagForReview(makeStoredEntry(), note: "check this")
+
+        SubmissionPipeline.confirmReviewed(flagged)
+
+        let stored = try XCTUnwrap(reloaded(flagged))
+        XCTAssertEqual(stored.verificationStatus, .verified)
+        XCTAssertEqual(stored.note, "check this")
+    }
+
+    func testReviewNoteSurvivesEncoding() throws {
+        let entry = HistoryEntry(category: "C", vendor: "V", workDate: "2026-11-01", amount: "1.00",
+                                 receiptLink: "x.jpg", timestamp: Date(),
+                                 verificationStatus: .needsReview, reviewReason: userFlaggedReviewReason,
+                                 note: "keep me")
+        let decoded = try JSONDecoder().decode(HistoryEntry.self, from: JSONEncoder().encode(entry))
+        XCTAssertEqual(decoded.note, "keep me")
+    }
+
     // MARK: - The manual (no-AI) save path
 
     /// The manual path doesn't call `flagForReview`; it folds the user's

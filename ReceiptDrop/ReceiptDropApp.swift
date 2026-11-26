@@ -96,6 +96,11 @@ struct ReceiptDropApp: App {
                 // hashed, which is the normal case on every launch after the
                 // first.
                 ReceiptHashBackfillService.runOnForeground()
+                // Foreign-currency receipts saved while offline, or by the
+                // share extension (which doesn't fetch rates), get their
+                // home-currency amount for totals. No requests when there's
+                // nothing to convert.
+                CurrencyConversionService.convertPendingInBackground()
             case .background:
                 AutoBackupService.attemptBestEffortBackupOnBackground()
                 // Receipts parked by the share extension's "Save for Later"

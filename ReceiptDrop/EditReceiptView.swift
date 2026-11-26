@@ -15,6 +15,15 @@ struct EditReceiptView: View {
     @State private var amount: String
     @State private var workDate: Date
     @State private var comments = ""
+    @State private var note: String
+    /// Always concrete, even for a receipt saved before currencies were
+    /// recorded: it opens on whatever that receipt was being shown in, and
+    /// saving writes that down.
+    @State private var currencyCode: String
+    /// What the card actually charged in the home currency, for a foreign
+    /// receipt — typed by the user, replacing the rate estimate in totals.
+    /// Empty means "use the estimate".
+    @State private var chargedAmount: String
     @State private var selectedVendorType: String
     @State private var customTypes: [String] = CustomVendorTypeStore.customTypes
     @State private var showAddCustomType = false
@@ -26,11 +35,6 @@ struct EditReceiptView: View {
     /// bottom of the form, so a save started from the toolbar's Save — with
     /// the user still up by the photo — would otherwise fail out of sight.
     @State private var showSaveError = false
-
-    // Same App Group store + key SettingsView writes, so the symbol shown
-    // here always matches whatever the user picked.
-    @AppStorage(AppConstants.DefaultsKeys.appCurrency, store: UserDefaults(suiteName: AppConstants.appGroupID))
-    private var appCurrency: AppCurrency = .auto
 
     /// Sentinel tags for the picker's action rows — never real stored
     /// values, just triggers for the text-entry prompt / management sheet.
@@ -87,6 +91,9 @@ struct EditReceiptView: View {
         _selectedCategory = State(initialValue: entry.category)
         _vendor = State(initialValue: entry.vendor)
         _amount = State(initialValue: entry.amount)
+        _note = State(initialValue: entry.note)
+        _currencyCode = State(initialValue: entry.displayCurrencyCode())
+        _chargedAmount = State(initialValue: entry.convertedIsActual ? entry.convertedAmount : "")
         _workDate = State(initialValue: EditReceiptView.parseWorkDate(entry.workDate))
         _remainingExtraFiles = State(initialValue: entry.extraFiles)
         _selectedVendorType = State(initialValue: entry.vendorType)
@@ -105,6 +112,29 @@ struct EditReceiptView: View {
     /// would be an inconsistent, one-off exception. Consistency with the
     /// rest of this view wins: both placeholder cases read "Added".
     private var scanDateLabel: String { isPlaceholder ? "Added" : "Scanned" }
+
+    private var homeCode: String { AppCurrency.current.resolvedCode }
+
+    /// The rate estimate shown as the charged field's placeholder — only
+    /// while it still applies (same amount, currency and date as saved).
+    private var estimatePlaceholder: String {
+        guard !entry.convertedIsActual, entry.convertedCode == homeCode, !entry.convertedAmount.isEmpty,
+              currencyCode == entry.currencyCode, amount == entry.amount else { return "Amount" }
+        return "≈ \(entry.convertedAmount)"
+    }
+
+    /// nil when the field wasn't touched, so the saved conversion is kept.
+    private var chargedAmountForSave: String? {
+        let initial = entry.convertedIsActual ? entry.convertedAmount : ""
+        let typed = chargedAmount.trimmingCharacters(in: .whitespaces)
+        return typed == initial ? nil : typed
+    }
+
+    private var currencyChoices: [String] {
+        AppCurrency.pickerCodes.contains(currencyCode)
+            ? AppCurrency.pickerCodes
+            : [currencyCode] + AppCurrency.pickerCodes
+    }
 
     private var canSave: Bool {
         !vendor.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -130,11 +160,37 @@ struct EditReceiptView: View {
                 Section("Details") {
                     TextField("Merchant / Vendor", text: $vendor).disabled(isSaving)
                     HStack {
-                        Text(appCurrency.symbol)
+                        Text(AppCurrency.symbol(forCode: currencyCode))
                         TextField("Amount", text: $amount)
                             .keyboardType(.decimalPad)
                     }
                     .disabled(isSaving)
+                    Picker("Currency", selection: $currencyCode) {
+                        // A code read off a receipt that isn't one of the
+                        // usual picker choices stays selectable.
+                        ForEach(currencyChoices, id: \.self) { code in
+                            Text("\(AppCurrency.symbol(forCode: code)) \(code)").tag(code)
+                        }
+                    }
+                    .disabled(isSaving)
+                    if currencyCode != homeCode {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("Charged (\(homeCode))")
+                                Spacer()
+                                Text(AppCurrency.symbol(forCode: homeCode))
+                                    .foregroundStyle(.secondary)
+                                TextField(estimatePlaceholder, text: $chargedAmount)
+                                    .keyboardType(.decimalPad)
+                                    .multilineTextAlignment(.trailing)
+                                    .frame(maxWidth: 120)
+                            }
+                            Text("Totals use the rate on the receipt's date. Type what your card statement shows to use that instead.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .disabled(isSaving)
+                    }
                     DatePicker("Receipt Date", selection: $workDate, displayedComponents: .date)
                         .disabled(isSaving)
                     TextField("Comments", text: $comments, axis: .vertical)
@@ -180,6 +236,12 @@ struct EditReceiptView: View {
                     // it's `LabeledContent`, deliberately not interactive,
                     // and placed last in this section so it doesn't sit
                     // among the fields that actually are editable.
+                    // Beside Comments, but labeled apart from it: Comments
+                    // goes into the CSV export, the note never leaves the app.
+                    TextField("Note to self", text: $note, axis: .vertical)
+                        .lineLimit(1...4)
+                        .disabled(isSaving)
+
                     LabeledContent(scanDateLabel, value: entry.timestamp.formatted(date: .abbreviated, time: .shortened))
                         .foregroundStyle(.secondary)
                         // `LabeledContent`'s default VoiceOver behavior can
@@ -628,6 +690,9 @@ struct EditReceiptView: View {
                     newAmount: normalizedAmount,
                     newComments: comments.trimmingCharacters(in: .whitespacesAndNewlines),
                     newVendorType: selectedVendorType,
+                    newNote: note.trimmingCharacters(in: .whitespacesAndNewlines),
+                    newCurrencyCode: currencyCode,
+                    newConvertedAmount: chargedAmountForSave,
                     newPhoto: newPhoto,
                     deletePhoto: deletePhoto,
                     newExtraPhotos: newExtraPhotos,

@@ -173,9 +173,12 @@ struct SubmissionPipeline {
 
         await onStage(.saving)
         let filename = try LocalReceiptStore.save(data: data, category: category, kind: kind)
+        let decision = TravelCurrency.decide(for: extracted)
+        let currency = decision.code
         try LocalReceiptStore.appendLog(
             vendor: extracted.vendor, workDate: extracted.workDate, amount: extracted.amount,
-            comments: extracted.comments, receiptFilename: filename, category: category)
+            comments: extracted.comments, receiptFilename: filename, category: category,
+            currency: currency)
 
         let entry = HistoryEntry(
             category: category,
@@ -187,7 +190,9 @@ struct SubmissionPipeline {
             verificationStatus: extracted.needsReview ? .needsReview : .none,
             reviewReason: extracted.reviewReason,
             vendorType: extracted.vendorType,
-            fileHash: fileHash)
+            fileHash: fileHash,
+            currencyCode: currency,
+            currencyGuessed: decision.guessed)
         SubmissionStore.appendHistory(entry)
         return entry
     }
@@ -272,14 +277,18 @@ struct SubmissionPipeline {
             throw SubmissionError.duplicate(existing, .matchingFields)
         }
 
+        // Typed by hand next to the setting's symbol, so it's in that
+        // currency.
+        let currency = Self.stampedCurrency("")
         try LocalReceiptStore.appendLog(
             vendor: vendor, workDate: workDate, amount: amount,
-            comments: comments, receiptFilename: Self.manualEntryLabel, category: category)
+            comments: comments, receiptFilename: Self.manualEntryLabel, category: category,
+            currency: currency)
 
         let entry = HistoryEntry(
             category: category, vendor: vendor, workDate: workDate, amount: amount,
             receiptLink: Self.manualEntryLabel, timestamp: Date(),
-            verificationStatus: .verified)
+            verificationStatus: .verified, currencyCode: currency)
         SubmissionStore.appendHistory(entry)
         return entry
     }
@@ -325,15 +334,18 @@ struct SubmissionPipeline {
         }
 
         let filename = try LocalReceiptStore.save(data: data, category: category, kind: kind)
+        // Same as `recordManualEntry`: the amount was typed by hand.
+        let currency = Self.stampedCurrency("")
         try LocalReceiptStore.appendLog(
             vendor: vendor, workDate: workDate, amount: amount,
-            comments: comments, receiptFilename: filename, category: category)
+            comments: comments, receiptFilename: filename, category: category,
+            currency: currency)
 
         let entry = HistoryEntry(
             category: category, vendor: vendor, workDate: workDate, amount: amount,
             receiptLink: filename, timestamp: Date(),
             verificationStatus: needsReview ? .needsReview : .verified,
-            reviewReason: reviewReason, fileHash: fileHash)
+            reviewReason: reviewReason, fileHash: fileHash, currencyCode: currency)
         SubmissionStore.appendHistory(entry)
         return entry
     }
@@ -358,15 +370,19 @@ struct SubmissionPipeline {
             throw SubmissionError.duplicate(existing, certainty)
         }
 
+        let decision = TravelCurrency.decide(for: extracted)
+        let currency = decision.code
         try LocalReceiptStore.appendLog(
             vendor: extracted.vendor, workDate: extracted.workDate, amount: extracted.amount,
-            comments: extracted.comments, receiptFilename: Self.scannedTextLabel, category: category)
+            comments: extracted.comments, receiptFilename: Self.scannedTextLabel, category: category,
+            currency: currency)
 
         let entry = HistoryEntry(
             category: category, vendor: extracted.vendor, workDate: extracted.workDate,
             amount: extracted.amount, receiptLink: Self.scannedTextLabel, timestamp: Date(),
             verificationStatus: extracted.needsReview ? .needsReview : .none,
-            reviewReason: extracted.reviewReason, vendorType: extracted.vendorType)
+            reviewReason: extracted.reviewReason, vendorType: extracted.vendorType,
+            currencyCode: currency, currencyGuessed: decision.guessed)
         SubmissionStore.appendHistory(entry)
         return entry
     }
@@ -381,6 +397,9 @@ struct SubmissionPipeline {
                            newCategory: String, newVendor: String, newWorkDate: String,
                            newAmount: String, newComments: String,
                            newVendorType: String? = nil,
+                           newNote: String? = nil,
+                           newCurrencyCode: String? = nil,
+                           newConvertedAmount: String? = nil,
                            newPhoto: (data: Data, kind: ReceiptKind)? = nil,
                            deletePhoto: Bool = false,
                            newExtraPhotos: [(data: Data, kind: ReceiptKind)] = [],
@@ -430,10 +449,17 @@ struct SubmissionPipeline {
         try LocalReceiptStore.removeRow(
             category: old.category, vendor: old.vendor, workDate: old.workDate,
             amount: old.amount, receiptFilename: old.receiptLink)
+        // nil (category rename/merge, the submit-time prompts) keeps the
+        // receipt's own — still empty for one saved before currencies were.
+        let currency = newCurrencyCode ?? old.currencyCode
+        let conversion = Self.conversionAfterEdit(
+            old: old, newAmount: newAmount, newWorkDate: newWorkDate, newCurrency: currency,
+            typedConvertedAmount: newConvertedAmount)
         try LocalReceiptStore.appendLog(
             vendor: newVendor, workDate: newWorkDate, amount: newAmount, comments: newComments,
             receiptFilename: finalFilename, category: newCategory,
-            scannedDate: LocalReceiptStore.dateString(old.timestamp))
+            scannedDate: LocalReceiptStore.dateString(old.timestamp), currency: currency,
+            convertedAmount: conversion.amount, convertedCode: conversion.code)
 
         // If the vendor name changed and the caller didn't explicitly pick a
         // new type (i.e. the Type picker was left showing the old value),
@@ -451,12 +477,88 @@ struct SubmissionPipeline {
         // A human just reviewed and saved this entry through Edit — clears
         // any HITL flag and marks it permanently verified, regardless of
         // whether it was flagged going in.
-        let updated = HistoryEntry(
+        var updated = HistoryEntry(
             id: old.id, category: newCategory, vendor: newVendor, workDate: newWorkDate,
             amount: newAmount, receiptLink: finalFilename, timestamp: old.timestamp,
-            verificationStatus: .verified, extraFiles: remainingExtras, vendorType: resolvedVendorType)
+            verificationStatus: .verified, extraFiles: remainingExtras, vendorType: resolvedVendorType,
+            // nil (category rename/merge, the submit-time prompts) keeps it.
+            note: newNote ?? old.note, currencyCode: currency,
+            // Choosing a currency in Edit settles it; a rename or merge
+            // (nil) leaves a guess a guess.
+            currencyGuessed: newCurrencyCode == nil && old.currencyGuessed)
+        updated.convertedAmount = conversion.amount
+        updated.convertedCode = conversion.code
+        updated.convertedIsActual = conversion.isActual
         SubmissionStore.updateHistory(updated)
         return updated
+    }
+
+    /// What an edited receipt's conversion becomes. A typed amount is the
+    /// user's own (the card charge) and wins; a non-empty one is "actual",
+    /// an emptied one drops back to an estimate. Otherwise the old
+    /// conversion survives only if nothing it depended on — amount, date,
+    /// currency — changed; if something did, it's cleared and
+    /// `CurrencyConversionService` works it out again.
+    static func conversionAfterEdit(old: HistoryEntry, newAmount: String, newWorkDate: String,
+                                    newCurrency: String, typedConvertedAmount: String?)
+        -> (amount: String, code: String, isActual: Bool) {
+        let home = AppCurrency.current.resolvedCode
+        let foreign = !newCurrency.isEmpty && newCurrency != home
+        if foreign, let typed = typedConvertedAmount?.trimmingCharacters(in: .whitespaces), !typed.isEmpty,
+           let value = DuplicateDetectionService.amountValue(typed) {
+            return (String(format: "%.2f", value), home, true)
+        }
+        let unchanged = newAmount == old.amount && newWorkDate == old.workDate && newCurrency == old.currencyCode
+        if foreign, unchanged, typedConvertedAmount == nil {
+            return (old.convertedAmount, old.convertedCode, old.convertedIsActual)
+        }
+        return ("", "", false)
+    }
+
+    /// Settles a receipt's currency after the app asked: sets it, clears
+    /// the "guessed" mark, and, with `rememberForTrip`, saves the answer
+    /// for the country the phone is in so unclear receipts there stop
+    /// asking. A changed currency drops any conversion made for the old one.
+    @discardableResult
+    static func confirmCurrency(_ entry: HistoryEntry, code: String,
+                                rememberForTrip: Bool) -> HistoryEntry {
+        var updated = entry
+        if code != entry.currencyCode {
+            updated.currencyCode = code
+            updated.convertedAmount = ""
+            updated.convertedCode = ""
+            updated.convertedIsActual = false
+        }
+        updated.currencyGuessed = false
+        if rememberForTrip, let country = TravelCurrency.currentCountry() {
+            TravelCurrency.remember(code, forCountry: country)
+            // Agreeing with the guess settles the trip's other receipts
+            // that got the same guess — a batch of unclear receipts shouldn't
+            // need confirming one by one. A different answer only changes
+            // this receipt; the others may have been guessed for other reasons.
+            if code == entry.currencyCode {
+                for other in SubmissionStore.loadHistory()
+                where other.id != entry.id && other.currencyGuessed && other.currencyCode == code {
+                    var settled = other
+                    settled.currencyGuessed = false
+                    SubmissionStore.updateHistory(settled)
+                }
+            }
+        }
+        SubmissionStore.updateHistory(updated)
+        try? LocalReceiptStore.updateRowCurrency(
+            category: updated.category, vendor: updated.vendor, workDate: updated.workDate,
+            amount: updated.amount, receiptFilename: updated.receiptLink,
+            currency: updated.currencyCode, convertedAmount: updated.convertedAmount,
+            convertedCode: updated.convertedCode)
+        return updated
+    }
+
+    /// The currency a new receipt is saved in: what the scan found on it, or
+    /// the user's own setting when nothing did — so every receipt saved from
+    /// now on carries one, and changing the setting later never relabels it.
+    static func stampedCurrency(_ detected: String) -> String {
+        detected.isEmpty ? AppCurrency.current.resolvedCode : detected
     }
 
     /// Clears a HITL `.needsReview` flag without touching anything else about
@@ -514,13 +616,34 @@ struct SubmissionPipeline {
     /// throw away the one piece of information that says what to actually fix
     /// when they come back. The status is already `.needsReview` in that case,
     /// so the call is a no-op rather than a downgrade.
+    ///
+    /// `note` is the user's own text (`HistoryEntry.note`), written even when
+    /// the reason isn't — it's the user's, so nothing automatic outranks it.
+    /// Empty leaves any existing note alone.
     @discardableResult
     static func flagForReview(_ entry: HistoryEntry,
-                              reason: String = userFlaggedReviewReason) -> HistoryEntry {
-        if entry.verificationStatus == .needsReview, !entry.reviewReason.isEmpty { return entry }
+                              reason: String = userFlaggedReviewReason,
+                              note: String = "") -> HistoryEntry {
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let alreadyFlagged = entry.verificationStatus == .needsReview && !entry.reviewReason.isEmpty
+        if alreadyFlagged, trimmedNote.isEmpty { return entry }
         var updated = entry
-        updated.verificationStatus = .needsReview
-        updated.reviewReason = reason
+        if !alreadyFlagged {
+            updated.verificationStatus = .needsReview
+            updated.reviewReason = reason
+        }
+        if !trimmedNote.isEmpty { updated.note = trimmedNote }
+        SubmissionStore.updateHistory(updated)
+        return updated
+    }
+
+    /// Replaces (or, with an empty string, removes) the user's note on any
+    /// receipt, leaving its review status alone. Same History-only in-place
+    /// write as `confirmReviewed` — the note isn't a CSV column.
+    @discardableResult
+    static func setNote(_ entry: HistoryEntry, _ note: String) -> HistoryEntry {
+        var updated = entry
+        updated.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         SubmissionStore.updateHistory(updated)
         return updated
     }

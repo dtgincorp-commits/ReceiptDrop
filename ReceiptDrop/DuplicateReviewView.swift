@@ -153,7 +153,7 @@ struct DuplicateReviewView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.vendor.isEmpty ? "(no vendor)" : entry.vendor)
                         .font(.subheadline.weight(.semibold))
-                    Text("\(entry.workDate.isEmpty ? "no date" : entry.workDate) · $\(entry.amount)")
+                    Text("\(entry.workDate.isEmpty ? "no date" : entry.workDate) · \(entry.amountValue.map { AppCurrency.format($0, code: entry.displayCurrencyCode()) } ?? entry.amount)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(entry.category)

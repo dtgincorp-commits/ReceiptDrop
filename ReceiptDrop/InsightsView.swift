@@ -57,15 +57,23 @@ struct InsightsView: View {
         .onAppear(perform: reload)
         .onChange(of: scenePhase) { if $0 == .active { reload() } }
         .onChange(of: groupByWorkDate) { _ in reload() }
+        // A conversion landing while this screen is open.
+        .onReceive(NotificationCenter.default.publisher(for: .receiptDropDidUpdateHistory)) { _ in reload() }
     }
 
     private var insightsList: some View {
         List {
-            Section("This Month") {
-                LabeledRow(label: "Total", value: SpendingInsightsService.dollars(digest.currentMonthTotal))
+            Section {
+                LabeledRow(label: "Total", value: SpendingInsightsService.money(digest.currentMonthTotal))
                 LabeledRow(label: "Receipts", value: "\(digest.currentMonthCount)")
                 if digest.previousMonthTotal > 0 {
-                    LabeledRow(label: "Last Month", value: SpendingInsightsService.dollars(digest.previousMonthTotal))
+                    LabeledRow(label: "Last Month", value: SpendingInsightsService.money(digest.previousMonthTotal))
+                }
+            } header: {
+                Text("This Month")
+            } footer: {
+                if digest.convertedCount > 0 {
+                    Text("Totals include \(digest.convertedCount) receipt\(digest.convertedCount == 1 ? "" : "s") in other currencies, converted at the rate on each receipt's date. Card charges usually differ a little; you can enter the actual charge when editing a receipt.")
                 }
             }
 
@@ -83,7 +91,7 @@ struct InsightsView: View {
                 ForEach(digest.months.reversed()) { month in
                     LabeledRow(
                         label: SpendingInsightsService.monthLabel(month.monthStart),
-                        value: SpendingInsightsService.dollars(month.total),
+                        value: SpendingInsightsService.money(month.total),
                         detail: "\(month.count) receipts")
                 }
             }
@@ -91,7 +99,7 @@ struct InsightsView: View {
             if !digest.byCategory.isEmpty {
                 Section("By Category") {
                     ForEach(digest.byCategory) { row in
-                        LabeledRow(label: row.label, value: SpendingInsightsService.dollars(row.total))
+                        LabeledRow(label: row.label, value: SpendingInsightsService.money(row.total))
                     }
                 }
             }
@@ -99,7 +107,7 @@ struct InsightsView: View {
             if !digest.byVendorType.isEmpty {
                 Section("By Business Type") {
                     ForEach(digest.byVendorType) { row in
-                        LabeledRow(label: row.label, value: SpendingInsightsService.dollars(row.total))
+                        LabeledRow(label: row.label, value: SpendingInsightsService.money(row.total))
                     }
                 }
             }
@@ -107,8 +115,21 @@ struct InsightsView: View {
             if !digest.topVendors.isEmpty {
                 Section("Top Vendors") {
                     ForEach(digest.topVendors) { row in
-                        LabeledRow(label: row.label, value: SpendingInsightsService.dollars(row.total))
+                        LabeledRow(label: row.label, value: SpendingInsightsService.money(row.total))
                     }
+                }
+            }
+
+            if !digest.otherCurrencies.isEmpty {
+                Section {
+                    ForEach(digest.otherCurrencies) { row in
+                        LabeledRow(label: "\(row.label) · \(row.count) receipt\(row.count == 1 ? "" : "s")",
+                                   value: AppCurrency.format(row.total, code: row.label))
+                    }
+                } header: {
+                    Text("Not Yet Converted")
+                } footer: {
+                    Text("Not included in the totals above. These are converted when you're online, or once you confirm a guessed currency.")
                 }
             }
 

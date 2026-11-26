@@ -48,15 +48,27 @@ struct SpendingDigest {
     /// Deterministic "unusual spending" observations (plain sentences),
     /// computed by fixed rules — not the model.
     let unusualFlags: [String]
+    /// Everything above is in the user's own currency. A foreign receipt
+    /// counts through its conversion (`HistoryEntry.convertedAmount`);
+    /// one not converted yet is never added at face value — rupees counted
+    /// as dollars would make every total wrong — but summed here instead,
+    /// one row per ISO code (the row's `label`), largest first.
+    var otherCurrencies: [LabeledTotal] = []
+    /// How many receipts above were converted from another currency, for
+    /// the footnote saying the totals include estimates.
+    var convertedCount = 0
 
-    var isEmpty: Bool { months.isEmpty }
+    var isEmpty: Bool { months.isEmpty && otherCurrencies.isEmpty }
 }
 
 enum SpendingInsightsService {
     static let monthsWindow = 6
 
-    static func dollars(_ value: Double) -> String {
-        String(format: "$%.2f", value)
+    /// An amount in the user's own currency, which is what every digest
+    /// figure is in (foreign receipts converted — see
+    /// `SpendingDigest.otherCurrencies`).
+    static func money(_ value: Double) -> String {
+        AppCurrency.format(value, code: AppCurrency.current.resolvedCode)
     }
 
     static func monthLabel(_ date: Date) -> String {
@@ -71,7 +83,8 @@ enum SpendingInsightsService {
     /// counting them as $0 would understate a month and hide the problem).
     static func buildDigest(from entries: [HistoryEntry] = SubmissionStore.loadHistory(),
                             now: Date = Date(),
-                            groupByWorkDate: Bool = true) -> SpendingDigest {
+                            groupByWorkDate: Bool = true,
+                            homeCurrency: String = AppCurrency.current.resolvedCode) -> SpendingDigest {
         let calendar = Calendar.current
         let currentMonthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: now))!
         guard let windowStart = calendar.date(byAdding: .month, value: -(monthsWindow - 1), to: currentMonthStart) else {
@@ -83,12 +96,29 @@ enum SpendingInsightsService {
         // (entry, periodDate, amount) for everything in-window with a real amount.
         // Mirrors YearGroup.build's groupByWorkDate branch in ReceiptsView.swift:
         // work date (falling back to scan date) when true, pure scan date when false.
-        let dated: [(entry: HistoryEntry, date: Date, amount: Double)] = entries.compactMap { entry in
+        let inWindow: [(entry: HistoryEntry, date: Date, amount: Double)] = entries.compactMap { entry in
             guard let amount = entry.amountValue, amount > 0 else { return nil }
             let date = groupByWorkDate ? ArchiveBackupService.periodDate(for: entry) : entry.timestamp
             guard date >= windowStart, date < calendar.date(byAdding: .month, value: 1, to: currentMonthStart)! else { return nil }
             return (entry, date, amount)
         }
+        // A receipt from before currencies were recorded counts as the
+        // user's own, the same way the Receipts list shows it.
+        func code(_ entry: HistoryEntry) -> String { entry.currencyCode.isEmpty ? homeCurrency : entry.currencyCode }
+        func homeAmount(_ entry: HistoryEntry, _ amount: Double) -> Double? {
+            if code(entry) == homeCurrency { return amount }
+            guard entry.convertedCode == homeCurrency else { return nil }
+            return DuplicateDetectionService.amountValue(entry.convertedAmount)
+        }
+        // From here on `amount` is in the home currency.
+        let dated: [(entry: HistoryEntry, date: Date, amount: Double)] = inWindow.compactMap { row in
+            homeAmount(row.entry, row.amount).map { (row.entry, row.date, $0) }
+        }
+        let convertedCount = dated.filter { code($0.entry) != homeCurrency }.count
+        let unconverted = inWindow.filter { homeAmount($0.entry, $0.amount) == nil }
+        let otherCurrencies = Dictionary(grouping: unconverted) { code($0.entry) }
+            .map { SpendingDigest.LabeledTotal(label: $0.key, total: $0.value.reduce(0) { $0 + $1.amount }, count: $0.value.count) }
+            .sorted { $0.total > $1.total }
 
         let byMonth = Dictionary(grouping: dated) {
             calendar.date(from: calendar.dateComponents([.year, .month], from: $0.date))!
@@ -173,7 +203,7 @@ enum SpendingInsightsService {
             let priorAverage = priorMonths.reduce(0) { $0 + $1.total } / Double(priorMonths.count)
             if priorAverage > 0, currentMonth.total > priorAverage * 1.5 {
                 let percent = Int(((currentMonth.total / priorAverage) - 1) * 100)
-                flags.append("This month's spending (\(dollars(currentMonth.total))) is \(percent)% above your prior monthly average (\(dollars(priorAverage))).")
+                flags.append("This month's spending (\(money(currentMonth.total))) is \(percent)% above your prior monthly average (\(money(priorAverage))).")
             }
         }
         if dated.count >= 5, let biggest {
@@ -181,7 +211,7 @@ enum SpendingInsightsService {
             let median = sortedAmounts[sortedAmounts.count / 2]
             if median > 0, biggest.amount > median * 3 {
                 let vendor = biggest.entry.vendor.isEmpty ? "an unnamed vendor" : biggest.entry.vendor
-                flags.append("Largest receipt — \(vendor) at \(dollars(biggest.amount)) — is over 3× your median receipt (\(dollars(median))).")
+                flags.append("Largest receipt — \(vendor) at \(money(biggest.amount)) — is over 3× your median receipt (\(money(median))).")
             }
         }
 
@@ -194,7 +224,9 @@ enum SpendingInsightsService {
             byVendorType: totals(byKey: { $0.vendorType }, label: { VendorTypeToken.displayName(for: $0) }),
             topVendors: Array(totals(byKey: { $0.vendor }, caseSensitive: false).prefix(5)),
             biggestReceipt: biggest.map { ($0.entry.vendor, $0.amount) },
-            unusualFlags: flags)
+            unusualFlags: flags,
+            otherCurrencies: otherCurrencies,
+            convertedCount: convertedCount)
     }
 
     /// Plain-text rendering of the digest, handed to the model as the *only*
@@ -202,19 +234,19 @@ enum SpendingInsightsService {
     static func digestText(_ digest: SpendingDigest) -> String {
         var lines: [String] = ["Spending statistics for the last \(monthsWindow) months:"]
         for month in digest.months {
-            lines.append("- \(monthLabel(month.monthStart)): \(dollars(month.total)) across \(month.count) receipts")
+            lines.append("- \(monthLabel(month.monthStart)): \(money(month.total)) across \(month.count) receipts")
         }
         if !digest.byCategory.isEmpty {
-            lines.append("By category: " + digest.byCategory.map { "\($0.label) \(dollars($0.total))" }.joined(separator: ", "))
+            lines.append("By category: " + digest.byCategory.map { "\($0.label) \(money($0.total))" }.joined(separator: ", "))
         }
         if !digest.byVendorType.isEmpty {
-            lines.append("By business type: " + digest.byVendorType.map { "\($0.label) \(dollars($0.total))" }.joined(separator: ", "))
+            lines.append("By business type: " + digest.byVendorType.map { "\($0.label) \(money($0.total))" }.joined(separator: ", "))
         }
         if !digest.topVendors.isEmpty {
-            lines.append("Top vendors: " + digest.topVendors.map { "\($0.label) \(dollars($0.total))" }.joined(separator: ", "))
+            lines.append("Top vendors: " + digest.topVendors.map { "\($0.label) \(money($0.total))" }.joined(separator: ", "))
         }
         if let biggest = digest.biggestReceipt {
-            lines.append("Largest single receipt: \(biggest.vendor.isEmpty ? "unnamed vendor" : biggest.vendor) \(dollars(biggest.amount))")
+            lines.append("Largest single receipt: \(biggest.vendor.isEmpty ? "unnamed vendor" : biggest.vendor) \(money(biggest.amount))")
         }
         for flag in digest.unusualFlags {
             lines.append("Notable: \(flag)")

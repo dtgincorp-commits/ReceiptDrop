@@ -148,6 +148,13 @@ struct ClaudeService: ReceiptExtractor {
                         "enum": VendorTypeToken.allValidValues,
                         "description": "The kind of business this vendor is, judged from its name/context. Pick the closest fit from the list; use \"other\" if none fit well.",
                     ],
+                    // Optional, so a response without it still parses —
+                    // an empty answer just falls back to the user's own
+                    // currency.
+                    "currency": [
+                        "type": "string",
+                        "description": AppCurrency.modelInstructions,
+                    ],
                 ],
                 "required": ["vendor", "work_date", "amount", "comments", "confidence", "confidence_reason", "vendor_type"],
             ],
@@ -193,7 +200,8 @@ struct ClaudeService: ReceiptExtractor {
             vendor: string("vendor"), rawWorkDate: string("work_date"), amount: string("amount"),
             comments: string("comments"), rawVendorType: string("vendor_type"),
             modelReportedLowConfidence: string("confidence").lowercased() == "low",
-            modelReason: string("confidence_reason"), sourceText: sourceText)
+            modelReason: string("confidence_reason"), sourceText: sourceText,
+            modelCurrency: string("currency"))
     }
 
     /// Parses a raw date string in any of the formats receipts commonly use —
@@ -645,8 +653,11 @@ struct OpenAIService: ReceiptExtractor {
                 // like gets a specific one back instead.
                 "confidence_reason": ["type": "string", "description": "If confidence is \"low\", name the specific ambiguous detail on THIS receipt — e.g. \"total shows $84.50 but the tip line above it is blank\" or \"two dates printed, 08/09/26 and 09/08/26\" — not a generic phrase like \"ambiguous total\" or \"unclear date\". Empty string if confidence is \"high\"."],
                 "vendor_type": ["type": "string", "enum": VendorTypeToken.allValidValues, "description": "The kind of business this vendor is, judged from its name/context. Pick the closest fit; use \"other\" if none fit well."],
+                "currency": ["type": "string", "description": AppCurrency.modelInstructions],
             ],
-            "required": ["vendor", "work_date", "amount", "comments", "confidence", "confidence_reason", "vendor_type"],
+            // Strict schemas need every property listed; "currency" can
+            // still come back empty.
+            "required": ["vendor", "work_date", "amount", "comments", "confidence", "confidence_reason", "vendor_type", "currency"],
             "additionalProperties": false,
         ]
 
@@ -690,7 +701,8 @@ struct OpenAIService: ReceiptExtractor {
             vendor: string("vendor"), rawWorkDate: string("work_date"), amount: string("amount"),
             comments: string("comments"), rawVendorType: string("vendor_type"),
             modelReportedLowConfidence: string("confidence").lowercased() == "low",
-            modelReason: string("confidence_reason"), sourceText: sourceText)
+            modelReason: string("confidence_reason"), sourceText: sourceText,
+            modelCurrency: string("currency"))
     }
 }
 
@@ -757,8 +769,11 @@ struct PerplexityService: ReceiptExtractor {
                 // like gets a specific one back instead.
                 "confidence_reason": ["type": "string", "description": "If confidence is \"low\", name the specific ambiguous detail on THIS receipt — e.g. \"total shows $84.50 but the tip line above it is blank\" or \"two dates printed, 08/09/26 and 09/08/26\" — not a generic phrase like \"ambiguous total\" or \"unclear date\". Empty string if confidence is \"high\"."],
                 "vendor_type": ["type": "string", "enum": VendorTypeToken.allValidValues, "description": "The kind of business this vendor is, judged from its name/context. Pick the closest fit; use \"other\" if none fit well."],
+                "currency": ["type": "string", "description": AppCurrency.modelInstructions],
             ],
-            "required": ["vendor", "work_date", "amount", "comments", "confidence", "confidence_reason", "vendor_type"],
+            // Strict schemas need every property listed; "currency" can
+            // still come back empty.
+            "required": ["vendor", "work_date", "amount", "comments", "confidence", "confidence_reason", "vendor_type", "currency"],
             "additionalProperties": false,
         ]
 
@@ -802,7 +817,8 @@ struct PerplexityService: ReceiptExtractor {
             vendor: string("vendor"), rawWorkDate: string("work_date"), amount: string("amount"),
             comments: string("comments"), rawVendorType: string("vendor_type"),
             modelReportedLowConfidence: string("confidence").lowercased() == "low",
-            modelReason: string("confidence_reason"), sourceText: sourceText)
+            modelReason: string("confidence_reason"), sourceText: sourceText,
+            modelCurrency: string("currency"))
     }
 }
 
@@ -868,8 +884,11 @@ struct GeminiService: ReceiptExtractor {
                 // the whole schema.
                 "confidence_reason": ["type": "STRING", "description": "If confidence is \"low\", name the specific ambiguous detail on THIS receipt — e.g. \"total shows $84.50 but the tip line above it is blank\" or \"two dates printed, 08/09/26 and 09/08/26\" — not a generic phrase like \"ambiguous total\" or \"unclear date\". Empty string if confidence is \"high\"."],
                 "vendor_type": ["type": "STRING", "enum": VendorTypeToken.allValidValues],
+                // Described for the same reason as confidence_reason: a bare
+                // "currency" gets symbols and words back, not codes.
+                "currency": ["type": "STRING", "description": AppCurrency.modelInstructions],
             ],
-            "required": ["vendor", "work_date", "amount", "comments", "confidence", "confidence_reason", "vendor_type"],
+            "required": ["vendor", "work_date", "amount", "comments", "confidence", "confidence_reason", "vendor_type", "currency"],
         ]
 
         let body: [String: Any] = [
@@ -912,7 +931,8 @@ struct GeminiService: ReceiptExtractor {
             vendor: string("vendor"), rawWorkDate: string("work_date"), amount: string("amount"),
             comments: string("comments"), rawVendorType: string("vendor_type"),
             modelReportedLowConfidence: string("confidence").lowercased() == "low",
-            modelReason: string("confidence_reason"), sourceText: sourceText)
+            modelReason: string("confidence_reason"), sourceText: sourceText,
+            modelCurrency: string("currency"))
     }
 }
 

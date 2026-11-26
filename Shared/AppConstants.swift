@@ -153,7 +153,20 @@ enum AppConstants {
     static let privacyPolicyURL = "https://www.dtgincorp.com/privacy"
 
     /// CSV header row, written when a category's local log file is first created.
+    /// Currency and the converted amount come last so every reader that
+    /// picks columns by position (vendor 0 … receipt file 4) is unaffected.
+    /// Converted_Amount is the receipt's amount in Converted_Currency (the
+    /// user's home currency), filled in for foreign receipts once converted.
     static let sheetHeader = [
-        "Contractor_or_Vendor_Name", "Work_Date", "Amount", "Comments", "Receipt_File", "Scanned_Date",
+        "Contractor_or_Vendor_Name", "Work_Date", "Amount", "Comments", "Receipt_File", "Scanned_Date", "Currency",
+        "Converted_Amount", "Converted_Currency",
     ]
+
+    /// The header before the Currency column existed. Older logs start with
+    /// this (or `previousSheetHeaders`' other entry) until `LocalReceiptStore`
+    /// next writes to them and upgrades it; their rows are simply short.
+    static let legacySheetHeader = Array(sheetHeader.prefix(6))
+
+    /// Every older header a log on disk may still have, newest first.
+    static let previousSheetHeaders = [Array(sheetHeader.prefix(7)), legacySheetHeader]
 }

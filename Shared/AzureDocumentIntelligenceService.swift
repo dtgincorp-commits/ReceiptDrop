@@ -117,6 +117,15 @@ struct AzureDocumentIntelligenceService: ReceiptExtractor {
         return currency["amount"] as? Double
     }
 
+    /// The ISO code Azure reports alongside a currency field ("INR"), or
+    /// empty when it didn't name one.
+    static func currencyCode(_ fields: [String: Any], _ key: String) -> String {
+        guard let field = fields[key] as? [String: Any],
+              let currency = field["valueCurrency"] as? [String: Any]
+        else { return "" }
+        return currency["currencyCode"] as? String ?? ""
+    }
+
     static func dateString(_ fields: [String: Any], _ key: String) -> String {
         guard let field = fields[key] as? [String: Any] else { return "" }
         return field["valueDate"] as? String ?? ""
@@ -141,6 +150,7 @@ struct AzureDocumentIntelligenceService: ReceiptExtractor {
             comments: comments,
             rawVendorType: "", // the prebuilt-receipt model doesn't classify business type
             modelReportedLowConfidence: false,
-            modelReason: "")
+            modelReason: "",
+            modelCurrency: currencyCode(fields, "Total"))
     }
 }

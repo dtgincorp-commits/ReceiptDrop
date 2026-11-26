@@ -112,6 +112,13 @@ struct ReceiptSubmitView: View {
     /// list to go back to afterwards. The Receipts list gets its own
     /// "Review Later" swipe action for entries already saved.
     @State private var setAsideForReview = false
+    /// Optional text saved with the flag as `HistoryEntry.note` — only
+    /// offered, and only applied, while `setAsideForReview` is on.
+    @State private var reviewNote = ""
+    /// A just-saved receipt whose currency was guessed (a "$" or no symbol,
+    /// scanned abroad) — "Which currency is this?" is open for it. The save
+    /// has already happened; answering or dismissing finishes the flow.
+    @State private var currencyQuestionEntry: HistoryEntry?
 
     /// The just-saved entry whose date couldn't be read — held so the
     /// `.needsDate` nudge can update it once the user sets a date.
@@ -511,6 +518,10 @@ struct ReceiptSubmitView: View {
                 if isIdle {
                     Section {
                         Toggle("Review Later", isOn: $setAsideForReview)
+                        if setAsideForReview {
+                            TextField("Note (optional)", text: $reviewNote, axis: .vertical)
+                                .lineLimit(1...4)
+                        }
                     } footer: {
                         Text("Saves the receipt as normal and flags it, so it shows up under \"needs review\" in Receipts for you to come back to.")
                     }
@@ -574,6 +585,16 @@ struct ReceiptSubmitView: View {
             if let data = zoomablePhotoData {
                 BillPhotoViewerView(photoData: data, onDone: { showPhotoViewer = false })
             }
+        }
+        .sheet(item: $currencyQuestionEntry, onDismiss: {
+            // Swiped away: the receipt is saved and stays "guessed" — finish
+            // as normal. A no-op after a button already finished.
+            Task { await finishWithSuccess() }
+        }) { entry in
+            CurrencyConfirmSheet(entry: entry, onChoose: { code, remember in
+                SubmissionPipeline.confirmCurrency(entry, code: code, rememberForTrip: remember)
+                currencyQuestionEntry = nil
+            }, onDismiss: { currencyQuestionEntry = nil })
         }
     }
 
@@ -1033,8 +1054,18 @@ struct ReceiptSubmitView: View {
     /// itself. A no-op when the toggle is off, or when the update failed
     /// (the entry then keeps the flag it already had).
     private func reapplyReviewFlagIfSetAside(_ entry: HistoryEntry?) {
-        guard setAsideForReview, let entry else { return }
-        SubmissionPipeline.flagForReview(entry)
+        guard let entry else { return }
+        applySetAside(entry)
+    }
+
+    /// Flags a just-saved entry, with the user's note, when they asked for
+    /// it to be set aside; otherwise hands it back untouched. On the manual
+    /// path the flag is already on (`submitManually` folds it into the
+    /// reason), so this only adds the note there.
+    @discardableResult
+    private func applySetAside(_ saved: HistoryEntry) -> HistoryEntry {
+        guard setAsideForReview else { return saved }
+        return SubmissionPipeline.flagForReview(saved, note: reviewNote)
     }
 
     /// Shared "what to show next" after a successful `SubmissionPipeline.run`
@@ -1050,7 +1081,7 @@ struct ReceiptSubmitView: View {
         // was, so the two `.needsReview` checks below still see the
         // pipeline's own reason and still raise the date/amount prompts —
         // "review later" adds a flag, it never masks one.
-        let entry = setAsideForReview ? SubmissionPipeline.flagForReview(saved) : saved
+        let entry = applySetAside(saved)
         if entry.verificationStatus == .needsReview,
            entry.reviewReason.hasSuffix(Self.unreadableDateReasonSuffix) {
             pendingDateEntry = entry
@@ -1086,16 +1117,27 @@ struct ReceiptSubmitView: View {
             // asking whether anything is printed, exactly as it should for a
             // receipt that has nothing printed to offer.
             Task { await offerThePrintedAmount() }
+        } else if entry.currencyGuessed {
+            // Asked last, after any date/amount prompt: those block a usable
+            // record, this only labels one. A receipt that went through one
+            // of those prompts keeps its "Currency guessed" tag in the list.
+            currencyQuestionEntry = entry
         } else {
-            // The one unambiguous "it worked" in the app. Fired here rather
-            // than at each call site because this is the shared funnel — see
-            // this function's comment.
-            Haptics.success()
-            submitState = .success
-            try? await Task.sleep(nanoseconds: 800_000_000)
-            onComplete()
+            await finishWithSuccess()
         }
     }
+
+    /// The one unambiguous "it worked" in the app. Fired from the shared
+    /// funnel above — see `finishAfterSave`'s comment — or once the currency
+    /// question is answered.
+    private func finishWithSuccess() async {
+        if case .success = submitState { return }
+        Haptics.success()
+        submitState = .success
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        onComplete()
+    }
+
 
     // Wording for the `.duplicate` prompt, one set per certainty. Say which
     // check actually fired: an identical file or a shared payment reference
@@ -1153,10 +1195,11 @@ struct ReceiptSubmitView: View {
                 case .saveWithoutExtraction(let data, let kind, let category, let vendor, let workDate,
                                              let amount, let comments, let needsReview, let reviewReason):
                     statusText = SubmissionPipeline.Stage.saving.statusText
-                    _ = try SubmissionPipeline.saveWithoutExtraction(
+                    let saved = try SubmissionPipeline.saveWithoutExtraction(
                         data: data, kind: kind, category: category,
                         vendor: vendor, workDate: workDate, amount: amount, comments: comments,
                         needsReview: needsReview, reviewReason: reviewReason, allowDuplicate: true)
+                    applySetAside(saved)
                     submitState = .success
                     try? await Task.sleep(nanoseconds: 800_000_000)
                     onComplete()
@@ -1477,10 +1520,11 @@ struct ReceiptSubmitView: View {
 
         Task {
             do {
-                _ = try SubmissionPipeline.saveWithoutExtraction(
+                let saved = try SubmissionPipeline.saveWithoutExtraction(
                     data: data, kind: kind, category: category,
                     vendor: vendor, workDate: workDate, amount: normalizedAmount, comments: comments,
                     needsReview: needsReview, reviewReason: reviewReason)
+                applySetAside(saved)
                 submitState = .success
                 try? await Task.sleep(nanoseconds: 800_000_000)
                 onComplete()

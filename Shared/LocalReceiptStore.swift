@@ -39,10 +39,15 @@ enum LocalReceiptStore {
     /// (the date printed on the receipt itself).
     static func appendLog(vendor: String, workDate: String, amount: String,
                           comments: String, receiptFilename: String, category: String,
-                          scannedDate: String = LocalReceiptStore.todayString()) throws {
+                          scannedDate: String = LocalReceiptStore.todayString(),
+                          currency: String = "",
+                          convertedAmount: String = "", convertedCode: String = "") throws {
         let folder = try spoolCategoryFolder(category)
         let csvURL = folder.appendingPathComponent(logFileName(category: folder.lastPathComponent))
-        let row = csvRow([vendor, workDate, amount, comments, receiptFilename, scannedDate])
+        // A new receipt's converted amount comes later (`updateRowCurrency`),
+        // once a rate has been fetched; an edit passes along the one it has.
+        let row = csvRow([vendor, workDate, amount, comments, receiptFilename, scannedDate, currency,
+                          convertedAmount, convertedCode])
 
         var coordinatorError: NSError?
         var writeError: Error?
@@ -53,6 +58,7 @@ enum LocalReceiptStore {
                     let header = csvRow(AppConstants.sheetHeader)
                     try (header + row).write(to: url, atomically: true, encoding: .utf8)
                 } else {
+                    try upgradeLegacyHeader(at: url)
                     let handle = try FileHandle(forWritingTo: url)
                     defer { try? handle.close() }
                     handle.seekToEndOfFile()
@@ -120,6 +126,7 @@ enum LocalReceiptStore {
         var coordinatorError: NSError?
         let coordinator = NSFileCoordinator()
         coordinator.coordinate(writingItemAt: dest, options: .forMerging, error: &coordinatorError) { url in
+            try? upgradeLegacyHeader(at: url)
             guard let handle = try? FileHandle(forWritingTo: url) else { return }
             defer { try? handle.close() }
             handle.seekToEndOfFile()
@@ -394,7 +401,7 @@ enum LocalReceiptStore {
                 guard let header = lines.first else { return }
                 let remaining = lines.dropFirst().filter { line in
                     let fields = parseCSVLine(line)
-                    // fields: [vendor, workDate, amount, comments, receiptFilename, scannedDate]
+                    // fields: [vendor, workDate, amount, comments, receiptFilename, scannedDate, currency, convertedAmount, convertedCode]
                     guard fields.count >= 5 else { return true }
                     let matches = fields[0] == vendor && fields[1] == workDate
                         && fields[2] == amount && fields[4] == receiptFilename
@@ -402,6 +409,48 @@ enum LocalReceiptStore {
                 }
                 let newContent = ([String(header)] + remaining.map(String.init))
                     .joined(separator: "\n") + "\n"
+                try newContent.write(to: url, atomically: true, encoding: .utf8)
+            } catch {
+                thrownError = error
+            }
+        }
+        if let coordinatorError { throw coordinatorError }
+        if let thrownError { throw thrownError }
+    }
+
+    /// Rewrites one row's Currency and converted-amount columns in place,
+    /// leaving every other field — Comments included — and the row's
+    /// position alone. For the changes that happen after a receipt is saved
+    /// without the user editing it: confirming a guessed currency, and the
+    /// conversion arriving. A no-op when no row matches.
+    static func updateRowCurrency(category: String, vendor: String, workDate: String,
+                                  amount: String, receiptFilename: String,
+                                  currency: String, convertedAmount: String, convertedCode: String) throws {
+        guard let csvURL = existingLogURL(category: category) else { return }
+
+        var coordinatorError: NSError?
+        var thrownError: Error?
+        let coordinator = NSFileCoordinator()
+        coordinator.coordinate(writingItemAt: csvURL, options: .forMerging, error: &coordinatorError) { url in
+            do {
+                try upgradeLegacyHeader(at: url)
+                let text = try String(contentsOf: url, encoding: .utf8)
+                let lines = text.split(separator: "\n", omittingEmptySubsequences: true)
+                guard let header = lines.first else { return }
+                var changed = false
+                let rewritten = lines.dropFirst().map { line -> String in
+                    var fields = parseCSVLine(line)
+                    guard fields.count >= 5, fields[0] == vendor, fields[1] == workDate,
+                          fields[2] == amount, fields[4] == receiptFilename else { return String(line) }
+                    while fields.count < AppConstants.sheetHeader.count { fields.append("") }
+                    fields[6] = currency
+                    fields[7] = convertedAmount
+                    fields[8] = convertedCode
+                    changed = true
+                    return String(csvRow(fields).dropLast())
+                }
+                guard changed else { return }
+                let newContent = ([String(header)] + rewritten).joined(separator: "\n") + "\n"
                 try newContent.write(to: url, atomically: true, encoding: .utf8)
             } catch {
                 thrownError = error
@@ -461,7 +510,7 @@ enum LocalReceiptStore {
                   let text = try? String(contentsOf: csvURL, encoding: .utf8) else { continue }
             for line in text.split(separator: "\n", omittingEmptySubsequences: true).dropFirst() {
                 let fields = parseCSVLine(line)
-                // fields: [vendor, workDate, amount, comments, receiptFilename, scannedDate]
+                // fields: [vendor, workDate, amount, comments, receiptFilename, scannedDate, currency, convertedAmount, convertedCode]
                 guard fields.count >= 5, !fields[3].isEmpty else { continue }
                 map[commentsKey(category: category, vendor: fields[0], workDate: fields[1],
                                 amount: fields[2], receiptFilename: fields[4])] = fields[3]
@@ -556,7 +605,8 @@ enum LocalReceiptStore {
         for entry in sorted {
             content += csvRow([
                 entry.vendor, entry.workDate, entry.amount, "",
-                entry.receiptLink, dateString(entry.timestamp),
+                entry.receiptLink, dateString(entry.timestamp), entry.currencyCode,
+                entry.convertedAmount, entry.convertedCode,
             ])
         }
 
@@ -596,7 +646,9 @@ enum LocalReceiptStore {
             // regenerating from HistoryEntry so the archive still has rows,
             // just without Comments for this edge case.
             for entry in entries.sorted(by: { $0.timestamp < $1.timestamp }) {
-                content += csvRow([entry.vendor, entry.workDate, entry.amount, "", entry.receiptLink, dateString(entry.timestamp)])
+                content += csvRow([entry.vendor, entry.workDate, entry.amount, "", entry.receiptLink,
+                                   dateString(entry.timestamp), entry.currencyCode,
+                                   entry.convertedAmount, entry.convertedCode])
             }
             return content
         }
@@ -697,6 +749,7 @@ enum LocalReceiptStore {
         let coordinator = NSFileCoordinator()
         coordinator.coordinate(writingItemAt: existingURL, options: .forMerging, error: &coordinatorError) { url in
             do {
+                try upgradeLegacyHeader(at: url)
                 let handle = try FileHandle(forWritingTo: url)
                 defer { try? handle.close() }
                 handle.seekToEndOfFile()
@@ -838,6 +891,24 @@ enum LocalReceiptStore {
     }
 
     // MARK: - CSV
+
+    /// Rewrites a log's header line to the current one if it's still the
+    /// pre-Currency header, so a row with a Currency field is never appended
+    /// under a header that doesn't name it. Old rows are left as they are —
+    /// one field short, which spreadsheet apps read as an empty cell. Must be
+    /// called from inside the caller's file coordination.
+    private static func upgradeLegacyHeader(at url: URL) throws {
+        let text = try String(contentsOf: url, encoding: .utf8)
+        // Each header ends in "\n", so a shorter one is never a prefix of a
+        // longer one and at most one of these matches.
+        for older in AppConstants.previousSheetHeaders {
+            let legacy = csvRow(older)
+            guard text.hasPrefix(legacy) else { continue }
+            let upgraded = csvRow(AppConstants.sheetHeader) + text.dropFirst(legacy.count)
+            try upgraded.write(to: url, atomically: true, encoding: .utf8)
+            return
+        }
+    }
 
     /// RFC 4180 escaping: quote any field containing a comma, quote, or newline.
     private static func csvRow(_ fields: [String]) -> String {

@@ -101,6 +101,9 @@ struct ReceiptDraft {
     // specific one back.
     @Guide(description: "If lowConfidence is true, name the specific thing on THIS receipt that's ambiguous — e.g. \"total shows $84.50 but the tip line above it is blank\" or \"two dates printed, 08/09/26 and 09/08/26\" — not a generic label like \"ambiguous total\" or \"unclear date\". Otherwise an empty string.")
     var reviewReason: String
+
+    @Guide(description: "The ISO 4217 code of the currency the total is in, e.g. USD, INR, EUR, GBP, judged from the currency symbol or word printed on the receipt (₹, Rs., €, £) or, when the text shows only a dollar sign or no symbol, from Indian tax lines (GST, CGST, SGST) or a country in the address or phone number. The text comes from OCR, which often misreads ₹ as a dollar sign or the digit 2. Empty string if you can't tell.")
+    var currency: String
 }
 
 /// One line item for on-device bill itemization ("Check a Bill"). Mirrors
@@ -258,7 +261,8 @@ struct FoundationModelsService: ReceiptExtractor {
             comments: draft.comments.trimmingCharacters(in: .whitespacesAndNewlines),
             rawVendorType: draft.vendorType,
             modelReportedLowConfidence: draft.lowConfidence,
-            modelReason: draft.reviewReason, sourceText: ocrText)
+            modelReason: draft.reviewReason, sourceText: ocrText,
+            modelCurrency: draft.currency)
     }
 
     // MARK: - Bill itemization ("Check a Bill")

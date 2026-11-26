@@ -41,7 +41,7 @@ final class AttachmentThumbnailTests: XCTestCase {
         // past it — otherwise the thumbnail would be needlessly blurry.
         XCTAssertGreaterThan(max(pixelWidth, pixelHeight), 700)
     }
-
+    
     func testDownsampledPreservesAspectRatio() {
         let data = makeImageData(width: 4032, height: 3024) // 4:3
         guard let thumbnail = AttachmentThumbnail.downsampled(from: data, maxPixelSize: 800) else {

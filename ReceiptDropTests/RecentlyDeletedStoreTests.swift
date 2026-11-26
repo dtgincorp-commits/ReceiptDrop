@@ -72,6 +72,19 @@ final class RecentlyDeletedStoreTests: XCTestCase {
         XCTAssertFalse(RecentlyDeletedStore.items().contains { $0.id == entry.id })
     }
 
+    func testDeletingCategoryWithReceiptsMovesThemToRecentlyDeleted() throws {
+        // The list stores names uppercased, and the Categories screen passes
+        // the name exactly as listed.
+        CategoryStore.shared.add(category)
+        let summary = try CategoryDeleteService.deleteWithReceipts(category.uppercased())
+
+        XCTAssertEqual(summary.receiptsDeleted, 1)
+        XCTAssertFalse(inHistory)
+        XCTAssertFalse(fileExists)
+        XCTAssertTrue(RecentlyDeletedStore.items().contains { $0.id == entry.id })
+        XCTAssertFalse(CategoryStore.shared.categories.contains { $0.caseInsensitiveCompare(category) == .orderedSame })
+    }
+
     func testPurgeErasesOnlyExpiredItems() throws {
         try RecentlyDeletedStore.moveToTrash(entry)
         let item = try XCTUnwrap(RecentlyDeletedStore.items().first { $0.id == entry.id })

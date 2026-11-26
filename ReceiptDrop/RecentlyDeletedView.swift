@@ -24,7 +24,7 @@ struct RecentlyDeletedView: View {
                                 let urls = item.storedFiles.compactMap { RecentlyDeletedStore.fileURL(for: item, filename: $0) }
                                 if !urls.isEmpty { previewURLs = urls }
                             } label: {
-                                DeletedReceiptRow(item: item, currencyCode: appCurrency.currencyCode)
+                                DeletedReceiptRow(item: item, currencyCode: item.entry.displayCurrencyCode(fallback: appCurrency))
                             }
                             .buttonStyle(.plain)
                             .swipeActions(edge: .leading, allowsFullSwipe: true) {

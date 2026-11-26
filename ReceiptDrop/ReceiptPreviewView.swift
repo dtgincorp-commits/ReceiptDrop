@@ -54,6 +54,42 @@ extension ReceiptPreviewSheet {
     }
 }
 
+/// The user's note on a receipt, in a softly tinted gradient chip so it
+/// stands apart from the app's own text around it (the orange review reason,
+/// the grey date/amount line). Shared by the Receipts row and the preview
+/// bar.
+///
+/// An HStack rather than a `Label`: inside a List row, `Label` gets the
+/// list's icon column — a wide gap before the text.
+struct NoteCallout: View {
+    let text: String
+    var lineLimit = 3
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "quote.opening")
+                .font(.caption2.weight(.bold))
+                // Same teal as the SAT/SUN badge.
+                .foregroundStyle(Theme.weekend)
+                .accessibilityHidden(true)
+            // Primary, never the gradient: pale amber text fails contrast on
+            // a light background. The color lives in the icon and the chip.
+            Text(text)
+                .foregroundStyle(.primary)
+                .lineLimit(lineLimit)
+                .multilineTextAlignment(.leading)
+        }
+        .font(.system(.caption, design: .rounded).weight(.medium))
+        .padding(.vertical, 6)
+        .padding(.horizontal, 10)
+        .background(Theme.noteGradient.opacity(0.13), in: shape)
+        .overlay(shape.strokeBorder(Theme.skyBlueBright.opacity(0.6), lineWidth: 0.75))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Note: \(text)")
+    }
+}
+
 /// Wraps the Quick Look preview with a fixed bottom bar that summarizes the
 /// receipt (category, vendor, date, amount) and gives an always-visible Done
 /// button — Quick Look on its own doesn't reliably show a way out when it's
@@ -114,6 +150,13 @@ struct ReceiptPreviewSheet: View {
         }
     }
 
+    /// The amount in the receipt's own currency; the raw string if it
+    /// doesn't parse, rather than a wrong figure.
+    private static func amountString(_ entry: HistoryEntry) -> String {
+        guard let value = entry.amountValue else { return entry.amount }
+        return AppCurrency.format(value, code: entry.displayCurrencyCode())
+    }
+
     /// The category/vendor/date/amount block. Identical either way except
     /// for the trailing chevron, which is only drawn when there's actually
     /// somewhere to go — an affordance with no action behind it is worse
@@ -138,12 +181,16 @@ struct ReceiptPreviewSheet: View {
                         Label(entry.workDate, systemImage: "calendar")
                     }
                     if !entry.amount.isEmpty {
-                        Label("$\(entry.amount)", systemImage: "dollarsign.circle")
+                        Label(Self.amountString(entry), systemImage: "banknote")
                             .fontWeight(.semibold)
                     }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                if !entry.note.isEmpty {
+                    NoteCallout(text: entry.note, lineLimit: 2)
+                        .padding(.top, 2)
+                }
             }
 
             if onEdit != nil {

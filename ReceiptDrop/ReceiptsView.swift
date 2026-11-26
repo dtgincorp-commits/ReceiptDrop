@@ -47,6 +47,15 @@ struct ReceiptsView: View {
     @AppStorage(AppConstants.DefaultsKeys.appCurrency, store: UserDefaults(suiteName: AppConstants.appGroupID))
     private var appCurrency: AppCurrency = .auto
     @State private var editingEntry: HistoryEntry?
+    /// The receipt whose note is being written in the note alert, and
+    /// whether saving it also sets the receipt aside (the Review Later swipe)
+    /// or only changes the note (the Note swipe, a flagged row's note pill).
+    @State private var noteEditingEntry: HistoryEntry?
+    /// The receipt "Which currency is this?" is open for — set from a
+    /// guessed receipt's "Currency guessed" tag.
+    @State private var currencyConfirmEntry: HistoryEntry?
+    @State private var noteDraft = ""
+    @State private var noteSetsAside = false
     /// Not persisted on purpose: a filter that silently survived a relaunch
     /// would read as receipts having gone missing. The chip under the
     /// category pills says it's on while it is.
@@ -458,8 +467,10 @@ struct ReceiptsView: View {
 
     // MARK: - Summary header (Oura-inspired: totals before the raw list)
 
-    private var summaryTotal: Double {
-        filteredEntries.reduce(0.0) { $0 + ($1.amountValue ?? 0) }
+    /// The shown receipts added up in the user's own currency, foreign ones
+    /// through their conversion — see `HomeCurrencyTotal`.
+    private var summaryTotal: HomeCurrencyTotal {
+        HomeCurrencyTotal(filteredEntries, home: appCurrency.resolvedCode, fallback: appCurrency)
     }
 
     /// `currencyCode` is `nil` for `.auto`, which leaves the formatter's
@@ -476,14 +487,42 @@ struct ReceiptsView: View {
         return formatter.string(from: NSNumber(value: value)) ?? "$\(Int(value))"
     }
 
+    /// The line under the total saying what's in it and what isn't:
+    /// "includes ₹5,144 converted · ₹1,000 not yet converted". Nil when
+    /// every receipt is already in the home currency.
+    static func summaryDetail(_ summary: HomeCurrencyTotal) -> String? {
+        let list: ([String: Double]) -> String = { amounts in
+            HomeCurrencyTotal.sorted(amounts)
+                .map { currencyString($0.amount, currencyCode: $0.code) }
+                .joined(separator: " + ")
+        }
+        var parts: [String] = []
+        if !summary.convertedFrom.isEmpty { parts.append("includes \(list(summary.convertedFrom)) converted") }
+        if !summary.unconverted.isEmpty { parts.append("\(list(summary.unconverted)) not yet converted") }
+        guard !parts.isEmpty else { return nil }
+        let joined = parts.joined(separator: " · ")
+        return joined.prefix(1).uppercased() + joined.dropFirst()
+    }
+
     @ViewBuilder
     private var summaryHeader: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(Self.currencyString(summaryTotal, currencyCode: appCurrency.currencyCode))
-                .font(.system(size: 22, weight: .bold, design: .rounded))
-            Text("· \(filteredEntries.count) receipt\(filteredEntries.count == 1 ? "" : "s")")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        let summary = summaryTotal
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                // "≈" when part of it is a rate conversion rather than what
+                // a card actually charged.
+                Text((summary.isEstimate ? "≈ " : "")
+                     + Self.currencyString(summary.total, currencyCode: summary.home))
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                Text("· \(filteredEntries.count) receipt\(filteredEntries.count == 1 ? "" : "s")")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let detail = Self.summaryDetail(summary) {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
@@ -991,6 +1030,12 @@ struct ReceiptsView: View {
                                                 Label("Share", systemImage: "square.and.arrow.up")
                                             }
                                             .tint(.indigo)
+                                            Button {
+                                                promptForNote(entry, settingAside: false)
+                                            } label: {
+                                                Label("Note", systemImage: "note.text")
+                                            }
+                                            .tint(.gray)
                                         }
                                     }
                                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -1031,7 +1076,7 @@ struct ReceiptsView: View {
                                                 // both, so the leading swipe stays
                                                 // at two buttons.
                                                 Button {
-                                                    flagForReview(entry)
+                                                    promptForNote(entry, settingAside: true)
                                                 } label: {
                                                     Label("Review Later", systemImage: "flag.fill")
                                                 }
@@ -1093,6 +1138,12 @@ struct ReceiptsView: View {
                                             Label("Share", systemImage: "square.and.arrow.up")
                                         }
                                         .tint(.indigo)
+                                        Button {
+                                            promptForNote(entry, settingAside: false)
+                                        } label: {
+                                            Label("Note", systemImage: "note.text")
+                                        }
+                                        .tint(.gray)
                                     } else if case .year(let year) = row.kind {
                                         Button(role: .destructive) {
                                             yearPendingDelete = year.id
@@ -1146,7 +1197,7 @@ struct ReceiptsView: View {
                                             // both, so the leading swipe stays
                                             // at two buttons.
                                             Button {
-                                                flagForReview(entry)
+                                                promptForNote(entry, settingAside: true)
                                             } label: {
                                                 Label("Review Later", systemImage: "flag.fill")
                                             }
@@ -1343,6 +1394,20 @@ struct ReceiptsView: View {
                     }
             }
         }
+        .alert(noteSetsAside ? "Review Later" : "Note",
+               isPresented: Binding(get: { noteEditingEntry != nil },
+                                    set: { if !$0 { noteEditingEntry = nil } }),
+               presenting: noteEditingEntry) { entry in
+            TextField(noteSetsAside ? "Note (optional)" : "Note", text: $noteDraft)
+            Button(noteSetsAside ? "Set Aside" : "Save") {
+                saveNote(for: entry)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(noteSetsAside
+                 ? "Flags this receipt so it shows up under \"needs review\". Add a note to remind yourself why."
+                 : "A reminder for yourself, shown under this receipt. It stays in the app and isn't added to the CSV export.")
+        }
         .alert("Nothing to Share", isPresented: $nothingToShare) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -1420,6 +1485,13 @@ struct ReceiptsView: View {
         .onChange(of: scenePhase) { if $0 == .active { reload() } }
         .onReceive(NotificationCenter.default.publisher(for: .receiptDropDidUpdateHistory)) { _ in
             reload()
+        }
+        .sheet(item: $currencyConfirmEntry) { entry in
+            CurrencyConfirmSheet(entry: entry, onChoose: { code, remember in
+                SubmissionPipeline.confirmCurrency(entry, code: code, rememberForTrip: remember)
+                currencyConfirmEntry = nil
+                reload()
+            }, onDismiss: { currencyConfirmEntry = nil })
         }
         // Picks up a cross-tab filter request from Settings → Categories —
         // see `ReceiptsNavigator`. Cleared immediately after applying so it
@@ -1570,6 +1642,9 @@ struct ReceiptsView: View {
     private func reload() {
         SubmissionPipeline.reflagConfirmedEntriesMissingAmount()
         entries = SubmissionStore.loadHistory()
+        // Converts any foreign-currency receipt not yet converted, then
+        // posts the update that reloads this list. Nothing to do, no request.
+        CurrencyConversionService.convertPendingInBackground()
         // One CSV parse per category, not per row — see commentsByReceipt.
         commentsMap = LocalReceiptStore.commentsByReceipt(
             categories: Array(Set(entries.map(\.category))))
@@ -1745,32 +1820,49 @@ struct ReceiptsView: View {
 
     @ViewBuilder
     private func receiptRow(_ entry: HistoryEntry) -> some View {
+        let isWeekend = Self.isWeekend(entry)
         let row = ReceiptRow(entry: entry, onReview: { editingEntry = entry },
                              onConfirm: { confirmReviewed(entry) },
                              onEdit: { editingEntry = entry },
+                             onEditNote: { promptForNote(entry, settingAside: false) },
                              isDuplicate: duplicateEntryIDs.contains(entry.id),
-                             currencyCode: appCurrency.currencyCode)
-        if isSelecting {
-            let isSelected = selectedIDs.contains(entry.id)
-            Button {
-                if isSelected { selectedIDs.remove(entry.id) } else { selectedIDs.insert(entry.id) }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.title3)
-                        .foregroundStyle(isSelected ? Theme.actionBlue : Color.secondary)
-                        .accessibilityHidden(true)
-                    // The row's own taps (preview, Looks Good, …) are off
-                    // while selecting — the whole row is the toggle.
-                    row.allowsHitTesting(false)
+                             weekendDay: isWeekend ? Self.weekdayAbbreviation(entry) : nil,
+                             currencyCode: entry.displayCurrencyCode(fallback: appCurrency),
+                             homeCurrencyCode: appCurrency.resolvedCode,
+                             onConfirmCurrency: { currencyConfirmEntry = entry })
+        Group {
+            if isSelecting {
+                let isSelected = selectedIDs.contains(entry.id)
+                Button {
+                    if isSelected { selectedIDs.remove(entry.id) } else { selectedIDs.insert(entry.id) }
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(isSelected ? Theme.actionBlue : Color.secondary)
+                            .accessibilityHidden(true)
+                        // The row's own taps (preview, Looks Good, …) are off
+                        // while selecting — the whole row is the toggle.
+                        row.allowsHitTesting(false)
+                    }
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            } else {
+                row
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-        } else {
-            row
         }
+        // A light wash on top of the SAT/SUN badge, so a weekend stands out
+        // while scrolling — the badge carries it for anyone who can't see
+        // the tint.
+        .listRowBackground(isWeekend ? Theme.weekend.opacity(0.12) : nil)
+    }
+
+    /// "SAT" or "SUN" for the badge on a weekend receipt.
+    static func weekdayAbbreviation(_ entry: HistoryEntry) -> String {
+        let weekday = Calendar(identifier: .gregorian).component(.weekday, from: ArchiveBackupService.periodDate(for: entry))
+        return weekday == 1 ? "SUN" : "SAT"
     }
 
     private var selectionBar: some View {
@@ -1825,11 +1917,26 @@ struct ReceiptsView: View {
         reload()
     }
 
+    /// Opens the note alert. From the Review Later swipe it's also the way
+    /// in to setting a receipt aside (the note is optional, so that's one
+    /// extra tap); from anywhere else it only edits the note.
+    private func promptForNote(_ entry: HistoryEntry, settingAside: Bool) {
+        noteDraft = entry.note
+        noteSetsAside = settingAside && entry.verificationStatus != .needsReview
+        noteEditingEntry = entry
+    }
+
     /// The mirror of `confirmReviewed`: sets a receipt aside because the user
     /// wants to come back to it, not because anything is known to be wrong
     /// with it. Same in-place status flip, same no-CSV, same main-thread call.
-    private func flagForReview(_ entry: HistoryEntry) {
-        SubmissionPipeline.flagForReview(entry)
+    /// Without `noteSetsAside` only the note changes — including to empty,
+    /// which is how a note is removed.
+    private func saveNote(for entry: HistoryEntry) {
+        if noteSetsAside {
+            SubmissionPipeline.flagForReview(entry, note: noteDraft)
+        } else {
+            SubmissionPipeline.setNote(entry, noteDraft)
+        }
         reload()
     }
 
@@ -2137,12 +2244,34 @@ private struct ReceiptRow: View {
     /// `EditReceiptView` themselves because `editingEntry`/its sheet live up
     /// on `ReceiptsView`. Same callback-up pattern as `onReview`/`onConfirm`.
     let onEdit: () -> Void
+    /// Opens the note alert on the parent — same callback-up pattern.
+    let onEditNote: () -> Void
     var isDuplicate: Bool = false
-    /// `appCurrency.currencyCode` from `ReceiptsView`, threaded down rather
-    /// than read from a global — `ReceiptRow` is a plain file-private struct
-    /// with no access to `ReceiptsView`'s `@AppStorage`. `nil` means `.auto`,
-    /// same convention as `ReceiptsView.currencyString`.
+    /// "SAT"/"SUN" when the receipt is dated on a weekend, shown as a badge
+    /// beside the category tag; nil on weekdays.
+    var weekendDay: String? = nil
+    /// The receipt's own currency, or the user's setting for one saved
+    /// before currencies were recorded (`HistoryEntry.displayCurrencyCode`),
+    /// resolved by `ReceiptsView` because that's where the `@AppStorage`
+    /// setting lives. `nil` means the device's own currency.
     var currencyCode: String? = nil
+    /// The user's home currency, for the "≈ $61.40" line under a foreign
+    /// amount. nil hides it.
+    var homeCurrencyCode: String? = nil
+    /// Opens "Which currency is this?" for a receipt whose currency was
+    /// guessed — same callback-up pattern as `onEditNote`.
+    var onConfirmCurrency: () -> Void = {}
+
+    /// "≈ $61.40" for a foreign receipt converted at the rate on its date,
+    /// "$61.85 charged" when the user typed in the actual card charge, nil
+    /// for a receipt in the home currency or not converted yet.
+    private var conversionText: String? {
+        guard let home = homeCurrencyCode, entry.hasAmount, currencyCode != home,
+              entry.convertedCode == home,
+              let value = DuplicateDetectionService.amountValue(entry.convertedAmount) else { return nil }
+        let formatted = Self.rowAmountString(String(format: "%.2f", value), currencyCode: home)
+        return entry.convertedIsActual ? "\(formatted) charged" : "≈ \(formatted)"
+    }
 
     /// Sibling to `ReceiptsView.currencyString`, not a reuse of it — that one
     /// rounds to whole dollars for the big header total ("$36,454"); a row
@@ -2292,6 +2421,17 @@ private struct ReceiptRow: View {
                         .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
                         .fixedSize()
                 }
+                if let weekendDay {
+                    // Same badge treatment as DUP, in the weekend color.
+                    Text(weekendDay)
+                        .font(.caption2.weight(.heavy))
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(Theme.weekend)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                        .fixedSize()
+                }
                 Text(entry.vendor.isEmpty ? "Unknown vendor" : entry.vendor)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
@@ -2352,6 +2492,33 @@ private struct ReceiptRow: View {
                         .fixedSize(horizontal: true, vertical: false)
                 }
             }
+            if entry.currencyGuessed || conversionText != nil {
+                HStack(spacing: 8) {
+                    if entry.currencyGuessed {
+                        Button(action: onConfirmCurrency) {
+                            Label("Currency guessed · tap to confirm", systemImage: "questionmark.circle")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Capsule().fill(Color.orange.opacity(0.15)))
+                                .foregroundStyle(.orange)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer(minLength: 0)
+                    if let conversionText {
+                        Text(conversionText)
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if !entry.note.isEmpty {
+                // Its own line in the primary color, set apart from the
+                // orange review reason below: that's the app talking, this is
+                // the user's own reminder.
+                NoteCallout(text: entry.note, lineLimit: 3)
+            }
             if entry.verificationStatus == .needsReview, !entry.reviewReason.isEmpty {
                 VStack(alignment: .trailing, spacing: 6) {
                     Text("Needs review — \(entry.reviewReason)")
@@ -2384,14 +2551,18 @@ private struct ReceiptRow: View {
                     // With no amount there is nothing to call good —
                     // confirmReviewed refuses it — so the same spot offers
                     // the fix instead, in the review orange.
-                    if entry.hasAmount {
-                        reviewActionPill("Looks Good", systemImage: "checkmark",
-                                         color: .green, action: onConfirm)
-                            .accessibilityHint("Clears the review flag")
-                    } else {
-                        reviewActionPill("Add Amount", systemImage: "dollarsign",
-                                         color: .orange, action: onEdit)
-                            .accessibilityHint("Opens the receipt to enter its amount")
+                    HStack(spacing: 8) {
+                        reviewActionPill(entry.note.isEmpty ? "Add Note" : "Edit Note",
+                                         systemImage: "quote.opening", color: .secondary, action: onEditNote)
+                        if entry.hasAmount {
+                            reviewActionPill("Looks Good", systemImage: "checkmark",
+                                             color: .green, action: onConfirm)
+                                .accessibilityHint("Clears the review flag")
+                        } else {
+                            reviewActionPill("Add Amount", systemImage: "dollarsign",
+                                             color: .orange, action: onEdit)
+                                .accessibilityHint("Opens the receipt to enter its amount")
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -2418,6 +2589,10 @@ private struct ReceiptRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilitySummary)
         .accessibilityAction(named: "Open Category Log") { openCategoryCSV() }
+        .accessibilityAction(named: entry.note.isEmpty ? "Add Note" : "Edit Note") { onEditNote() }
+        .accessibilityActions {
+            if entry.currencyGuessed { Button("Confirm Currency", action: onConfirmCurrency) }
+        }
         // `onDismiss`, deliberately — do NOT "simplify" this into calling
         // `onEdit()` straight from the tap. Edit is presented by a different
         // sheet (`.sheet(item: $editingEntry)`) on `ReceiptsView`, and SwiftUI
@@ -2466,10 +2641,17 @@ private struct ReceiptRow: View {
         } else {
             parts.append("No amount")
         }
+        if let conversionText {
+            parts.append(conversionText.replacingOccurrences(of: "≈", with: "about"))
+        }
+        if entry.currencyGuessed { parts.append("currency guessed") }
         if isDuplicate { parts.append("possible duplicate") }
+        if let weekendDay { parts.append(weekendDay == "SUN" ? "weekend, Sunday" : "weekend, Saturday") }
+        if !entry.note.isEmpty { parts.append("note: \(entry.note)") }
         switch entry.verificationStatus {
         case .needsReview:
             parts.append(entry.reviewReason.isEmpty ? "needs review" : "needs review: \(entry.reviewReason)")
+
         case .verified:
             parts.append("verified")
         case .none:
