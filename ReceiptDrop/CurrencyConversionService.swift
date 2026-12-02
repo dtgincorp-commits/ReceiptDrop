@@ -22,6 +22,15 @@ import Foundation
 enum CurrencyConversionService {
     enum RateError: Error { case unavailable }
 
+    /// A published rate and the day it was published for — which can be
+    /// earlier than the day asked about (a weekend asks for Saturday and
+    /// gets Friday's), and is today's when the asked-for day had none.
+    struct ExchangeRate: Equatable {
+        let rate: Double
+        /// yyyy-MM-dd.
+        let date: String
+    }
+
     // MARK: - Converting receipts
 
     /// Converts every receipt that needs it and saves the results. Returns
@@ -55,11 +64,11 @@ enum CurrencyConversionService {
         guard !pending.isEmpty else { return 0 }
 
         var converted = 0
-        var rates: [String: Double] = [:]
+        var rates: [String: ExchangeRate] = [:]
         for entry in pending {
             guard let amount = entry.amountValue else { continue }
             let key = rateKey(from: entry.currencyCode, to: home, on: entry.workDate)
-            let rate: Double
+            let rate: ExchangeRate
             if let known = rates[key] {
                 rate = known
             } else if await Gate.shared.recentlyFailed(key) {
@@ -77,15 +86,18 @@ enum CurrencyConversionService {
                   current.needsConversion(to: home),
                   current.amount == entry.amount, current.currencyCode == entry.currencyCode,
                   current.workDate == entry.workDate else { continue }
-            current.convertedAmount = String(format: "%.2f", amount * rate)
+            current.convertedAmount = String(format: "%.2f", amount * rate.rate)
             current.convertedCode = home
             current.convertedIsActual = false
+            current.exchangeRate = HistoryEntry.rateString(rate.rate)
+            current.rateDate = rate.date
             SubmissionStore.updateHistory(current)
             try? LocalReceiptStore.updateRowCurrency(
                 category: current.category, vendor: current.vendor, workDate: current.workDate,
                 amount: current.amount, receiptFilename: current.receiptLink,
                 currency: current.currencyCode, convertedAmount: current.convertedAmount,
-                convertedCode: current.convertedCode)
+                convertedCode: current.convertedCode, exchangeRate: current.exchangeRate,
+                rateDate: current.rateDate)
             converted += 1
         }
         return converted
@@ -119,8 +131,8 @@ enum CurrencyConversionService {
     /// How many `to` one `from` bought on `date` (yyyy-MM-dd). Cached for
     /// good once fetched: a past day's reference rate never changes.
     static func rate(from: String, to: String, on date: String,
-                     session: URLSession = .shared) async throws -> Double {
-        if from == to { return 1 }
+                     session: URLSession = .shared) async throws -> ExchangeRate {
+        if from == to { return ExchangeRate(rate: 1, date: date) }
         let key = rateKey(from: from, to: to, on: date)
         if let cached = cachedRates[key] { return cached }
 
@@ -141,7 +153,7 @@ enum CurrencyConversionService {
     }
 
     private static func fetch(from: String, to: String, path: String,
-                              session: URLSession) async throws -> Double {
+                              session: URLSession) async throws -> ExchangeRate {
         var components = URLComponents(string: "https://api.frankfurter.dev/v1/\(path)")!
         components.queryItems = [URLQueryItem(name: "base", value: from),
                                  URLQueryItem(name: "symbols", value: to)]
@@ -149,17 +161,21 @@ enum CurrencyConversionService {
         request.timeoutInterval = 15
         let (data, response) = try await session.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw RateError.unavailable }
-        return try parseRate(data, to: to)
+        return try parseQuote(data, to: to)
     }
 
     /// The `to` rate out of a Frankfurter response:
     /// `{"amount":1.0,"base":"INR","date":"2026-11-20","rates":{"USD":0.01079}}`.
     static func parseRate(_ data: Data, to: String) throws -> Double {
-        struct Response: Decodable { let rates: [String: Double] }
-        guard let rate = try JSONDecoder().decode(Response.self, from: data).rates[to], rate > 0 else {
-            throw RateError.unavailable
-        }
-        return rate
+        try parseQuote(data, to: to).rate
+    }
+
+    /// The rate and its publication date out of the same response.
+    static func parseQuote(_ data: Data, to: String) throws -> ExchangeRate {
+        struct Response: Decodable { let date: String?; let rates: [String: Double] }
+        let response = try JSONDecoder().decode(Response.self, from: data)
+        guard let rate = response.rates[to], rate > 0 else { throw RateError.unavailable }
+        return ExchangeRate(rate: rate, date: response.date ?? LocalReceiptStore.todayString())
     }
 
     private static func isValidDate(_ date: String) -> Bool {
@@ -168,20 +184,31 @@ enum CurrencyConversionService {
 
     // MARK: - Cache
 
-    private static let cacheKey = "exchangeRateCache"
+    /// Stored as "rate@date" per key ("0.01079@2026-11-20"). The earlier
+    /// cache ("exchangeRateCache") held the rate alone, without the date it
+    /// was published for, so it's left unread.
+    private static let cacheKey = "exchangeRateCache.v2"
 
     private static func rateKey(from: String, to: String, on date: String) -> String {
         "\(from)>\(to)@\(date)"
     }
 
-    private static var cachedRates: [String: Double] {
-        UserDefaults(suiteName: AppConstants.appGroupID)?.dictionary(forKey: cacheKey) as? [String: Double] ?? [:]
+    private static var storedRates: [String: String] {
+        UserDefaults(suiteName: AppConstants.appGroupID)?.dictionary(forKey: cacheKey) as? [String: String] ?? [:]
     }
 
-    private static func cacheRate(_ rate: Double, for key: String) {
+    private static var cachedRates: [String: ExchangeRate] {
+        storedRates.compactMapValues { stored in
+            let parts = stored.split(separator: "@")
+            guard parts.count == 2, let rate = Double(parts[0]) else { return nil }
+            return ExchangeRate(rate: rate, date: String(parts[1]))
+        }
+    }
+
+    private static func cacheRate(_ rate: ExchangeRate, for key: String) {
         guard let defaults = UserDefaults(suiteName: AppConstants.appGroupID) else { return }
-        var all = cachedRates
-        all[key] = rate
+        var all = storedRates
+        all[key] = "\(rate.rate)@\(rate.date)"
         defaults.set(all, forKey: cacheKey)
     }
 }

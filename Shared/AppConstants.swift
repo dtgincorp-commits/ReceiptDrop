@@ -159,7 +159,7 @@ enum AppConstants {
     /// user's home currency), filled in for foreign receipts once converted.
     static let sheetHeader = [
         "Contractor_or_Vendor_Name", "Work_Date", "Amount", "Comments", "Receipt_File", "Scanned_Date", "Currency",
-        "Converted_Amount", "Converted_Currency",
+        "Converted_Amount", "Converted_Currency", "Exchange_Rate", "Rate_Date",
     ]
 
     /// The header before the Currency column existed. Older logs start with
@@ -168,5 +168,5 @@ enum AppConstants {
     static let legacySheetHeader = Array(sheetHeader.prefix(6))
 
     /// Every older header a log on disk may still have, newest first.
-    static let previousSheetHeaders = [Array(sheetHeader.prefix(7)), legacySheetHeader]
+    static let previousSheetHeaders = [Array(sheetHeader.prefix(9)), Array(sheetHeader.prefix(7)), legacySheetHeader]
 }

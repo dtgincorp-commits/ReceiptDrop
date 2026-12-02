@@ -138,6 +138,9 @@ final class ReceiptCurrencyTests: XCTestCase {
         // Converted later, once a rate is fetched.
         XCTAssertEqual(fields[7], "")
         XCTAssertEqual(fields[8], "")
+        XCTAssertEqual(AppConstants.sheetHeader[9], "Exchange_Rate")
+        XCTAssertEqual(fields[9], "")
+        XCTAssertEqual(fields[10], "")
     }
 
     /// An existing log keeps its rows but gets the Currency header the

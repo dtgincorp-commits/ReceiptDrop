@@ -1878,6 +1878,15 @@ struct HistoryEntry: Codable, Identifiable {
     /// card actually charged, fees and all — rather than the estimate.
     /// Never overwritten by a fresh estimate.
     var convertedIsActual: Bool = false
+    /// The rate `convertedAmount` was worked out at: how many `convertedCode`
+    /// one unit of `currencyCode` bought ("0.01079" for INR → USD). For a
+    /// charge the user typed in, the rate that charge implies.
+    var exchangeRate: String = ""
+    /// The date of the published rate used (yyyy-MM-dd). Usually the
+    /// receipt's date; the Friday before for a weekend receipt (the ECB
+    /// publishes on working days); today when the receipt's date had no
+    /// rate. Empty for a typed-in charge — no published rate was used.
+    var rateDate: String = ""
     /// Extra photos/PDFs attached after the fact (e.g. a second page or a
     /// warranty slip), beyond the primary `receiptLink`. Purely supplemental —
     /// never sent to Claude, never written to the CSV. Filenames live in the
@@ -1934,7 +1943,32 @@ struct HistoryEntry: Codable, Identifiable {
     /// settled currency, and no conversion to `home` yet.
     func needsConversion(to home: String) -> Bool {
         !currencyCode.isEmpty && currencyCode != home && !currencyGuessed
-            && amountValue != nil && convertedCode != home
+            && amountValue != nil
+            // Converted before the rate was kept: redone once to record it.
+            && (convertedCode != home || (!convertedIsActual && exchangeRate.isEmpty))
+    }
+
+    /// The four conversion columns of its CSV row, in header order.
+    var conversionColumns: [String] { [convertedAmount, convertedCode, exchangeRate, rateDate] }
+
+    /// Drops the conversion — for a change it depended on (currency).
+    mutating func clearConversion() {
+        convertedAmount = ""
+        convertedCode = ""
+        convertedIsActual = false
+        exchangeRate = ""
+        rateDate = ""
+    }
+
+    /// A rate as text: up to 6 significant digits, never in exponent form
+    /// ("0.01079", "83.2", "0.0000617").
+    static func rateString(_ rate: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.usesSignificantDigits = true
+        formatter.maximumSignificantDigits = 6
+        formatter.usesGroupingSeparator = false
+        return formatter.string(from: NSNumber(value: rate)) ?? String(rate)
     }
 
     /// The same receipt filed under another category, every other field kept.
@@ -1949,6 +1983,8 @@ struct HistoryEntry: Codable, Identifiable {
         copy.convertedAmount = convertedAmount
         copy.convertedCode = convertedCode
         copy.convertedIsActual = convertedIsActual
+        copy.exchangeRate = exchangeRate
+        copy.rateDate = rateDate
         copy.extraFiles = extraFiles
         copy.vendorType = vendorType
         copy.fileHash = fileHash
@@ -1982,7 +2018,7 @@ struct HistoryEntry: Codable, Identifiable {
     private enum CodingKeys: String, CodingKey {
         case id, category, vendor, workDate, amount, receiptLink, timestamp
         case verificationStatus, reviewReason, extraFiles, vendorType, fileHash, note, currencyCode
-        case currencyGuessed, convertedAmount, convertedCode, convertedIsActual
+        case currencyGuessed, convertedAmount, convertedCode, convertedIsActual, exchangeRate, rateDate
     }
 
     init(from decoder: Decoder) throws {
@@ -2005,6 +2041,8 @@ struct HistoryEntry: Codable, Identifiable {
         convertedAmount = try container.decodeIfPresent(String.self, forKey: .convertedAmount) ?? ""
         convertedCode = try container.decodeIfPresent(String.self, forKey: .convertedCode) ?? ""
         convertedIsActual = try container.decodeIfPresent(Bool.self, forKey: .convertedIsActual) ?? false
+        exchangeRate = try container.decodeIfPresent(String.self, forKey: .exchangeRate) ?? ""
+        rateDate = try container.decodeIfPresent(String.self, forKey: .rateDate) ?? ""
     }
 }
 

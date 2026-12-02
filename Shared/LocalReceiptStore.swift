@@ -41,13 +41,14 @@ enum LocalReceiptStore {
                           comments: String, receiptFilename: String, category: String,
                           scannedDate: String = LocalReceiptStore.todayString(),
                           currency: String = "",
-                          convertedAmount: String = "", convertedCode: String = "") throws {
+                          convertedAmount: String = "", convertedCode: String = "",
+                          exchangeRate: String = "", rateDate: String = "") throws {
         let folder = try spoolCategoryFolder(category)
         let csvURL = folder.appendingPathComponent(logFileName(category: folder.lastPathComponent))
         // A new receipt's converted amount comes later (`updateRowCurrency`),
         // once a rate has been fetched; an edit passes along the one it has.
         let row = csvRow([vendor, workDate, amount, comments, receiptFilename, scannedDate, currency,
-                          convertedAmount, convertedCode])
+                          convertedAmount, convertedCode, exchangeRate, rateDate])
 
         var coordinatorError: NSError?
         var writeError: Error?
@@ -401,7 +402,7 @@ enum LocalReceiptStore {
                 guard let header = lines.first else { return }
                 let remaining = lines.dropFirst().filter { line in
                     let fields = parseCSVLine(line)
-                    // fields: [vendor, workDate, amount, comments, receiptFilename, scannedDate, currency, convertedAmount, convertedCode]
+                    // fields: [vendor, workDate, amount, comments, receiptFilename, scannedDate, currency, convertedAmount, convertedCode, exchangeRate, rateDate]
                     guard fields.count >= 5 else { return true }
                     let matches = fields[0] == vendor && fields[1] == workDate
                         && fields[2] == amount && fields[4] == receiptFilename
@@ -425,7 +426,8 @@ enum LocalReceiptStore {
     /// conversion arriving. A no-op when no row matches.
     static func updateRowCurrency(category: String, vendor: String, workDate: String,
                                   amount: String, receiptFilename: String,
-                                  currency: String, convertedAmount: String, convertedCode: String) throws {
+                                  currency: String, convertedAmount: String, convertedCode: String,
+                                  exchangeRate: String = "", rateDate: String = "") throws {
         guard let csvURL = existingLogURL(category: category) else { return }
 
         var coordinatorError: NSError?
@@ -446,6 +448,8 @@ enum LocalReceiptStore {
                     fields[6] = currency
                     fields[7] = convertedAmount
                     fields[8] = convertedCode
+                    fields[9] = exchangeRate
+                    fields[10] = rateDate
                     changed = true
                     return String(csvRow(fields).dropLast())
                 }
@@ -510,7 +514,7 @@ enum LocalReceiptStore {
                   let text = try? String(contentsOf: csvURL, encoding: .utf8) else { continue }
             for line in text.split(separator: "\n", omittingEmptySubsequences: true).dropFirst() {
                 let fields = parseCSVLine(line)
-                // fields: [vendor, workDate, amount, comments, receiptFilename, scannedDate, currency, convertedAmount, convertedCode]
+                // fields: [vendor, workDate, amount, comments, receiptFilename, scannedDate, currency, convertedAmount, convertedCode, exchangeRate, rateDate]
                 guard fields.count >= 5, !fields[3].isEmpty else { continue }
                 map[commentsKey(category: category, vendor: fields[0], workDate: fields[1],
                                 amount: fields[2], receiptFilename: fields[4])] = fields[3]
@@ -606,8 +610,7 @@ enum LocalReceiptStore {
             content += csvRow([
                 entry.vendor, entry.workDate, entry.amount, "",
                 entry.receiptLink, dateString(entry.timestamp), entry.currencyCode,
-                entry.convertedAmount, entry.convertedCode,
-            ])
+            ] + entry.conversionColumns)
         }
 
         var coordinatorError: NSError?
@@ -647,8 +650,7 @@ enum LocalReceiptStore {
             // just without Comments for this edge case.
             for entry in entries.sorted(by: { $0.timestamp < $1.timestamp }) {
                 content += csvRow([entry.vendor, entry.workDate, entry.amount, "", entry.receiptLink,
-                                   dateString(entry.timestamp), entry.currencyCode,
-                                   entry.convertedAmount, entry.convertedCode])
+                                   dateString(entry.timestamp), entry.currencyCode] + entry.conversionColumns)
             }
             return content
         }

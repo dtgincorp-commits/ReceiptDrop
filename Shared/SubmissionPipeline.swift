@@ -459,7 +459,8 @@ struct SubmissionPipeline {
             vendor: newVendor, workDate: newWorkDate, amount: newAmount, comments: newComments,
             receiptFilename: finalFilename, category: newCategory,
             scannedDate: LocalReceiptStore.dateString(old.timestamp), currency: currency,
-            convertedAmount: conversion.amount, convertedCode: conversion.code)
+            convertedAmount: conversion.amount, convertedCode: conversion.code,
+            exchangeRate: conversion.rate, rateDate: conversion.rateDate)
 
         // If the vendor name changed and the caller didn't explicitly pick a
         // new type (i.e. the Type picker was left showing the old value),
@@ -489,6 +490,8 @@ struct SubmissionPipeline {
         updated.convertedAmount = conversion.amount
         updated.convertedCode = conversion.code
         updated.convertedIsActual = conversion.isActual
+        updated.exchangeRate = conversion.rate
+        updated.rateDate = conversion.rateDate
         SubmissionStore.updateHistory(updated)
         return updated
     }
@@ -501,18 +504,20 @@ struct SubmissionPipeline {
     /// `CurrencyConversionService` works it out again.
     static func conversionAfterEdit(old: HistoryEntry, newAmount: String, newWorkDate: String,
                                     newCurrency: String, typedConvertedAmount: String?)
-        -> (amount: String, code: String, isActual: Bool) {
+        -> (amount: String, code: String, isActual: Bool, rate: String, rateDate: String) {
         let home = AppCurrency.current.resolvedCode
         let foreign = !newCurrency.isEmpty && newCurrency != home
         if foreign, let typed = typedConvertedAmount?.trimmingCharacters(in: .whitespaces), !typed.isEmpty,
            let value = DuplicateDetectionService.amountValue(typed) {
-            return (String(format: "%.2f", value), home, true)
+            // The rate the card effectively charged — no published date.
+            let implied = DuplicateDetectionService.amountValue(newAmount).flatMap { $0 > 0 ? value / $0 : nil }
+            return (String(format: "%.2f", value), home, true, implied.map(HistoryEntry.rateString) ?? "", "")
         }
         let unchanged = newAmount == old.amount && newWorkDate == old.workDate && newCurrency == old.currencyCode
         if foreign, unchanged, typedConvertedAmount == nil {
-            return (old.convertedAmount, old.convertedCode, old.convertedIsActual)
+            return (old.convertedAmount, old.convertedCode, old.convertedIsActual, old.exchangeRate, old.rateDate)
         }
-        return ("", "", false)
+        return ("", "", false, "", "")
     }
 
     /// Settles a receipt's currency after the app asked: sets it, clears
@@ -525,9 +530,7 @@ struct SubmissionPipeline {
         var updated = entry
         if code != entry.currencyCode {
             updated.currencyCode = code
-            updated.convertedAmount = ""
-            updated.convertedCode = ""
-            updated.convertedIsActual = false
+            updated.clearConversion()
         }
         updated.currencyGuessed = false
         if rememberForTrip, let country = TravelCurrency.currentCountry() {
@@ -550,7 +553,7 @@ struct SubmissionPipeline {
             category: updated.category, vendor: updated.vendor, workDate: updated.workDate,
             amount: updated.amount, receiptFilename: updated.receiptLink,
             currency: updated.currencyCode, convertedAmount: updated.convertedAmount,
-            convertedCode: updated.convertedCode)
+            convertedCode: updated.convertedCode, exchangeRate: updated.exchangeRate, rateDate: updated.rateDate)
         return updated
     }
 

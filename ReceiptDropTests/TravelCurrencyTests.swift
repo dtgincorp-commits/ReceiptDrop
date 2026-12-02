@@ -100,6 +100,10 @@ final class TravelCurrencyTests: XCTestCase {
         entry.convertedAmount = converted
         entry.convertedCode = code
         entry.convertedIsActual = actual
+        if !converted.isEmpty, !actual {
+            entry.exchangeRate = "0.012"
+            entry.rateDate = entry.workDate
+        }
         return entry
     }
 
@@ -182,7 +186,44 @@ final class TravelCurrencyTests: XCTestCase {
 
     func testTheSameCurrencyNeedsNoRequest() async throws {
         let rate = try await CurrencyConversionService.rate(from: "USD", to: "USD", on: "2026-11-20")
-        XCTAssertEqual(rate, 1)
+        XCTAssertEqual(rate.rate, 1)
+    }
+
+    // MARK: - Rate kept with the receipt
+
+    /// A Saturday asks for Saturday and gets Friday's rate — the date
+    /// saved is the one the service says it published.
+    func testTheRateKeepsTheDateItWasPublishedFor() throws {
+        let json = #"{"amount":1.0,"base":"INR","date":"2026-11-20","rates":{"USD":0.01079}}"#
+        let quote = try CurrencyConversionService.parseQuote(Data(json.utf8), to: "USD")
+        XCTAssertEqual(quote, .init(rate: 0.01079, date: "2026-11-20"))
+    }
+
+    func testRatesAreWrittenWithoutExponents() {
+        XCTAssertEqual(HistoryEntry.rateString(0.01079), "0.01079")
+        XCTAssertEqual(HistoryEntry.rateString(83.123456789), "83.1235")
+        XCTAssertEqual(HistoryEntry.rateString(0.0000617), "0.0000617")
+    }
+
+    /// A typed charge records the rate it implies, and no published date.
+    func testATypedChargeRecordsTheRateItImplies() {
+        let old = entry("5000.00", "INR", converted: "60.00", to: "USD")
+        let typed = SubmissionPipeline.conversionAfterEdit(
+            old: old, newAmount: "5000.00", newWorkDate: old.workDate, newCurrency: "INR",
+            typedConvertedAmount: "62.50")
+        XCTAssertEqual(typed.rate, "0.0125")
+        XCTAssertEqual(typed.rateDate, "")
+    }
+
+    /// Receipts converted before the rate was kept are converted once more
+    /// to record it; a typed charge is left alone.
+    func testOldConversionsWithoutARateAreRedoneOnce() {
+        var old = entry("5120.00", "INR", converted: "61.40", to: "USD")
+        old.exchangeRate = ""
+        old.rateDate = ""
+        XCTAssertTrue(old.needsConversion(to: "USD"))
+        XCTAssertFalse(entry("5120.00", "INR", converted: "61.40", to: "USD").needsConversion(to: "USD"))
+        XCTAssertFalse(entry("5120.00", "INR", converted: "62.00", to: "USD", actual: true).needsConversion(to: "USD"))
     }
 
     // MARK: - Saved state
@@ -240,10 +281,31 @@ final class TravelCurrencyTests: XCTestCase {
 
         try LocalReceiptStore.updateRowCurrency(
             category: category, vendor: "Bombay Canteen", workDate: "2026-11-18", amount: "5120.00",
-            receiptFilename: "b.jpg", currency: "INR", convertedAmount: "61.40", convertedCode: "USD")
+            receiptFilename: "b.jpg", currency: "INR", convertedAmount: "61.40", convertedCode: "USD",
+            exchangeRate: "0.01199", rateDate: "2026-11-18")
 
         let lines = try String(contentsOf: csvURL, encoding: .utf8).split(separator: "\n")
         XCTAssertEqual(String(lines[0]), AppConstants.sheetHeader.joined(separator: ","))
-        XCTAssertEqual(String(lines[1]), "Bombay Canteen,2026-11-18,5120.00,,b.jpg,2026-11-18,INR,61.40,USD")
+        XCTAssertEqual(String(lines[1]), "Bombay Canteen,2026-11-18,5120.00,,b.jpg,2026-11-18,INR,61.40,USD,0.01199,2026-11-18")
+    }
+
+    /// A log from build 3 (nine columns) gets the rate columns too.
+    func testANineColumnLogGetsTheRateHeaders() throws {
+        let docs = try XCTUnwrap(FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first)
+        let folder = docs.appendingPathComponent("Receipts").appendingPathComponent(category)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let csvURL = folder.appendingPathComponent("\(category!)_log.csv")
+        try (AppConstants.sheetHeader.prefix(9).joined(separator: ",") + "\n"
+             + "Bombay Canteen,2026-11-18,5120.00,,b.jpg,2026-11-18,INR,61.40,USD\n")
+            .write(to: csvURL, atomically: true, encoding: .utf8)
+
+        try LocalReceiptStore.updateRowCurrency(
+            category: category, vendor: "Bombay Canteen", workDate: "2026-11-18", amount: "5120.00",
+            receiptFilename: "b.jpg", currency: "INR", convertedAmount: "61.40", convertedCode: "USD",
+            exchangeRate: "0.01199", rateDate: "2026-11-18")
+
+        let lines = try String(contentsOf: csvURL, encoding: .utf8).split(separator: "\n")
+        XCTAssertEqual(String(lines[0]), AppConstants.sheetHeader.joined(separator: ","))
+        XCTAssertEqual(String(lines[1]).components(separatedBy: ",").suffix(2), ["0.01199", "2026-11-18"])
     }
 }

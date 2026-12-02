@@ -127,7 +127,23 @@ struct EditReceiptView: View {
     private var estimatePlaceholder: String {
         guard !entry.convertedIsActual, entry.convertedCode == homeCode, !entry.convertedAmount.isEmpty,
               currencyCode == entry.currencyCode, amount == entry.amount else { return "Amount" }
-        return "≈ \(entry.convertedAmount)"
+        return entry.convertedAmount
+    }
+
+    /// Which rate the conversion used, and from when — so the figure can
+    /// be checked: "Converted at ₹1 = $0.01079, the ECB rate for 20 Nov 2026."
+    private var rateCaption: String {
+        let howToOverride = "Type what your card statement shows to use that instead."
+        guard !entry.convertedIsActual, !entry.exchangeRate.isEmpty, !entry.rateDate.isEmpty,
+              entry.convertedCode == homeCode, currencyCode == entry.currencyCode, amount == entry.amount
+        else { return "Totals use the rate on the receipt's date. \(howToOverride)" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = AppConstants.sheetDateFormat
+        let day = formatter.date(from: entry.rateDate)?.formatted(date: .abbreviated, time: .omitted) ?? entry.rateDate
+        let from = AppCurrency.symbol(forCode: entry.currencyCode)
+        let to = AppCurrency.symbol(forCode: homeCode)
+        return "Converted at \(from)1 = \(to)\(entry.exchangeRate), the European Central Bank rate for \(day). \(howToOverride)"
     }
 
     /// nil when the field wasn't touched, so the saved conversion is kept.
@@ -194,7 +210,7 @@ struct EditReceiptView: View {
                                     .multilineTextAlignment(.trailing)
                                     .frame(maxWidth: 120)
                             }
-                            Text("Totals use the rate on the receipt's date. Type what your card statement shows to use that instead.")
+                            Text(rateCaption)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

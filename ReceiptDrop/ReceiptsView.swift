@@ -511,10 +511,9 @@ struct ReceiptsView: View {
         let summary = summaryTotal
         VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                // "≈" when part of it is a rate conversion rather than what
-                // a card actually charged.
-                Text((summary.isEstimate ? "≈ " : "")
-                     + Self.currencyString(summary.total, currencyCode: summary.home))
+                // No "≈" even when part of it is a rate conversion: the
+                // line below already says what was converted.
+                Text(Self.currencyString(summary.total, currencyCode: summary.home))
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                 Text("· \(filteredEntries.count) receipt\(filteredEntries.count == 1 ? "" : "s")")
                     .font(.caption)
@@ -2312,7 +2311,7 @@ private struct ReceiptRow: View {
     /// guessed — same callback-up pattern as `onEditNote`.
     var onConfirmCurrency: () -> Void = {}
 
-    /// "≈ $61.40" for a foreign receipt converted at the rate on its date,
+    /// "$61.40" for a foreign receipt converted at the rate on its date,
     /// "$61.85 charged" when the user typed in the actual card charge, nil
     /// for a receipt in the home currency or not converted yet.
     private var conversionText: String? {
@@ -2320,7 +2319,7 @@ private struct ReceiptRow: View {
               entry.convertedCode == home,
               let value = DuplicateDetectionService.amountValue(entry.convertedAmount) else { return nil }
         let formatted = Self.rowAmountString(String(format: "%.2f", value), currencyCode: home)
-        return entry.convertedIsActual ? "\(formatted) charged" : "≈ \(formatted)"
+        return entry.convertedIsActual ? "\(formatted) charged" : formatted
     }
 
     /// Sibling to `ReceiptsView.currencyString`, not a reuse of it — that one
@@ -2692,7 +2691,9 @@ private struct ReceiptRow: View {
             parts.append("No amount")
         }
         if let conversionText {
-            parts.append(conversionText.replacingOccurrences(of: "≈", with: "about"))
+            // Spoken, the estimate still needs saying — there's no
+            // second currency on screen to show it's a conversion.
+            parts.append(entry.convertedIsActual ? conversionText : "about \(conversionText)")
         }
         if entry.currencyGuessed { parts.append("currency guessed") }
         if isDuplicate { parts.append("possible duplicate") }
