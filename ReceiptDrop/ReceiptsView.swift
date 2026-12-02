@@ -1056,7 +1056,7 @@ struct ReceiptsView: View {
                                                 } label: {
                                                     Label("Look Again", systemImage: "text.viewfinder")
                                                 }
-                                                .tint(.purple)
+                                                .tint(Theme.lookAgain)
                                             }
                                             // Only surfaced when there's actually a flag to
                                             // dismiss — this is the "the extracted data was
@@ -1188,7 +1188,7 @@ struct ReceiptsView: View {
                                             } label: {
                                                 Label("Look Again", systemImage: "text.viewfinder")
                                             }
-                                            .tint(.purple)
+                                            .tint(Theme.lookAgain)
                                         }
                                         // Same "flag was a false alarm" shortcut as the
                                         // search-results list above — only shown when

@@ -13,6 +13,9 @@ enum Theme {
     /// Marks receipts dated on a Saturday or Sunday (the SAT/SUN badge and
     /// the row tint) — teal because no other row state uses it.
     static let weekend = Color.teal
+    /// The Look Again swipe: a deep lagoon teal, darker and greener than
+    /// `skyBlue` (Edit, beside it) and `weekend`, so the three never blur.
+    static let lookAgain = Color(red: 0.0, green: 0.52, blue: 0.56)
     /// The user's own note on a receipt: a warm amber-to-coral "sunset"
     /// gradient, used for the faint fill behind the note (its quote mark is
     /// `weekend`, its border `skyBlueBright`).

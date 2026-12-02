@@ -42,6 +42,11 @@ struct LookAgainProposal: Equatable {
     /// False when Apple Intelligence wasn't available and only the
     /// printed text was used.
     var usedAppleModel = false
+    /// Why Apple Intelligence wasn't used, in words for the sheet — nil
+    /// when it was. Never an error: the printed-text read still runs.
+    var modelNote: String?
+
+    static let printedTextOnly = "so this used the receipt's printed text instead."
 
     /// The fields where `extracted` differs from `entry`, offering only
     /// values the receipt backs up.
@@ -92,11 +97,23 @@ enum LookAgainService {
         var proposal = LookAgainProposal()
         var extracted: ExtractedReceipt?
 
+        proposal.modelNote = "This iPhone can't run Apple Intelligence, \(LookAgainProposal.printedTextOnly)"
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), FoundationModelsService.readiness == .ready {
-            extracted = try? await FoundationModelsService().lookAgain(
-                ocrText: text, printedAmounts: candidates.amounts, categoryContext: categoryContext)
-            proposal.usedAppleModel = extracted != nil
+        if #available(iOS 26.0, *) {
+            switch FoundationModelsService.readiness {
+            case .ready:
+                extracted = try? await FoundationModelsService().lookAgain(
+                    ocrText: text, printedAmounts: candidates.amounts, categoryContext: categoryContext)
+                proposal.usedAppleModel = extracted != nil
+                proposal.modelNote = extracted != nil ? nil
+                    : "Apple Intelligence couldn't answer this time, \(LookAgainProposal.printedTextOnly)"
+            case .appleIntelligenceNotEnabled:
+                proposal.modelNote = "Apple Intelligence is off, \(LookAgainProposal.printedTextOnly) For a smarter second read, turn it on in Settings → Apple Intelligence & Siri."
+            case .downloading:
+                proposal.modelNote = "Apple Intelligence is still downloading, \(LookAgainProposal.printedTextOnly) Try again once it's ready."
+            case .deviceNotEligible:
+                break
+            }
         }
         #endif
 

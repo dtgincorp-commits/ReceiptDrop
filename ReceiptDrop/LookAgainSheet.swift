@@ -33,9 +33,10 @@ struct LookAgainSheet: View {
                 case .proposal(let proposal) where proposal.changes.isEmpty:
                     message(icon: "checkmark.seal",
                             title: "Reads the same",
-                            detail: proposal.doubt.isEmpty
-                                ? "A second read found the same vendor, amount, date and currency."
-                                : "A second read found nothing different. Still unsure: \(proposal.doubt)")
+                            detail: [proposal.doubt.isEmpty
+                                        ? "A second read found the same vendor, amount, date and currency."
+                                        : "A second read found nothing different. Still unsure: \(proposal.doubt)",
+                                     proposal.modelNote].compactMap { $0 }.joined(separator: "\n\n"))
                 case .proposal(let proposal):
                     changesList(proposal)
                 }
@@ -104,9 +105,12 @@ struct LookAgainSheet: View {
                         Label(proposal.doubt, systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
                     }
+                    if let note = proposal.modelNote {
+                        Label(note, systemImage: "info.circle")
+                    }
                     Text(proposal.usedAppleModel
                          ? "Read on this iPhone with Apple Intelligence. Nothing was sent anywhere."
-                         : "Read on this iPhone from the receipt's printed text. Nothing was sent anywhere.")
+                         : "Read on this iPhone. Nothing was sent anywhere.")
                 }
             }
 
