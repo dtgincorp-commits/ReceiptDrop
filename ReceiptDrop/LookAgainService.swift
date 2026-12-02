@@ -1,6 +1,6 @@
 import Foundation
 
-/// "Look Again" on a saved receipt: read its photo a second time, on this
+/// "Re-process" on a saved receipt: read its photo a second time, on this
 /// iPhone, and offer only the fields that came out different. Nothing is
 /// changed until the user picks what to use (`LookAgainSheet`).
 ///

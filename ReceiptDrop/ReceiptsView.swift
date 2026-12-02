@@ -1054,7 +1054,7 @@ struct ReceiptsView: View {
                                                 Button {
                                                     lookAgainEntry = entry
                                                 } label: {
-                                                    Label("Look Again", systemImage: "text.viewfinder")
+                                                    Label("Re-process", systemImage: "text.viewfinder")
                                                 }
                                                 .tint(Theme.lookAgain)
                                             }
@@ -1186,7 +1186,7 @@ struct ReceiptsView: View {
                                             Button {
                                                 lookAgainEntry = entry
                                             } label: {
-                                                Label("Look Again", systemImage: "text.viewfinder")
+                                                Label("Re-process", systemImage: "text.viewfinder")
                                             }
                                             .tint(Theme.lookAgain)
                                         }

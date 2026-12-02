@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The "Look Again" sheet: reads the receipt a second time on this iPhone,
+/// The "Re-process" sheet: reads the receipt a second time on this iPhone,
 /// then shows only what came out different — old → new, each with a
 /// checkbox — and changes nothing until "Use Selected".
 struct LookAgainSheet: View {
@@ -41,7 +41,7 @@ struct LookAgainSheet: View {
                     changesList(proposal)
                 }
             }
-            .navigationTitle("Look Again")
+            .navigationTitle("Re-process")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

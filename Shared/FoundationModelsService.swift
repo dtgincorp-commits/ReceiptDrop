@@ -106,7 +106,7 @@ struct ReceiptDraft {
     var currency: String
 }
 
-/// The focused answer "Look Again" asks for — see
+/// The focused answer "Re-process" asks for — see
 /// `FoundationModelsService.lookAgain`.
 @available(iOS 26.0, *)
 @Generable
@@ -285,7 +285,7 @@ struct FoundationModelsService: ReceiptExtractor {
 
     // MARK: - Look Again
 
-    /// A second, narrower read for "Look Again": instead of "read this
+    /// A second, narrower read for "Re-process": instead of "read this
     /// receipt", the model gets the amounts actually printed on it — each
     /// with the words beside it — and picks the one that was paid, plus the
     /// business name, date and currency. Choosing from a short list is a far
