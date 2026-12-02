@@ -1780,7 +1780,7 @@ struct ReceiptsView: View {
     /// rather than hiding everything, including the years themselves.
     private func collapseAllToYears() {
         let years = YearGroup.build(from: filteredEntries, groupByWorkDate: groupByWorkDate)
-        collapsed = Set(years.flatMap { year in year.months.map { AnyHashable($0.id) } })
+        collapsed = Set(years.flatMap { year in year.months.map { AnyHashable(TreeID.month($0.id)) } })
     }
 
     /// Runs off the main thread — same reasoning as `DuplicateReviewView
@@ -1983,14 +1983,17 @@ struct ReceiptsView: View {
     private func flatRows(from years: [YearGroup]) -> [Row] {
         var rows: [Row] = []
         for year in years {
-            rows.append(Row(id: AnyHashable(year.id), kind: .year(year)))
-            guard !collapsed.contains(AnyHashable(year.id)) else { continue }
+            let yearID = AnyHashable(TreeID.year(year.id))
+            rows.append(Row(id: yearID, kind: .year(year)))
+            guard !collapsed.contains(yearID) else { continue }
             for month in year.months {
-                rows.append(Row(id: AnyHashable(month.id), kind: .month(month)))
-                guard !collapsed.contains(AnyHashable(month.id)) else { continue }
+                let monthID = AnyHashable(TreeID.month(month.id))
+                rows.append(Row(id: monthID, kind: .month(month)))
+                guard !collapsed.contains(monthID) else { continue }
                 for day in month.days {
-                    rows.append(Row(id: AnyHashable(day.id), kind: .day(day)))
-                    guard !collapsed.contains(AnyHashable(day.id)) else { continue }
+                    let dayID = AnyHashable(TreeID.day(day.id))
+                    rows.append(Row(id: dayID, kind: .day(day)))
+                    guard !collapsed.contains(dayID) else { continue }
                     for entry in day.entries {
                         rows.append(Row(id: AnyHashable(entry.id), kind: .entry(entry)))
                     }
@@ -2023,6 +2026,17 @@ struct ReceiptsView: View {
             set: { isExpanded in
                 if isExpanded { collapsed.remove(id) } else { collapsed.insert(id) }
             })
+    }
+
+    /// Header row identity, tagged by tier. A month's id is its first day
+    /// at midnight — the very same `Date` as the day group for the 1st —
+    /// so untagged, the two rows shared an id: SwiftUI drew the day label
+    /// in the month's place ("1st, Tuesday" twice, no month name) and
+    /// collapsing either one collapsed both.
+    private enum TreeID: Hashable {
+        case year(Int)
+        case month(Date)
+        case day(Date)
     }
 
     private struct Row: Identifiable {
