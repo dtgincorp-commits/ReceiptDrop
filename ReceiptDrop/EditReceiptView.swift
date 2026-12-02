@@ -84,6 +84,13 @@ struct EditReceiptView: View {
     /// there's no file for it yet — so it gets a plain fit-to-screen viewer.
     @State private var unsavedAttachmentPreview: UnsavedAttachmentPreviewTarget?
 
+    /// What's printed on the receipt, offered under each field as one-tap
+    /// fixes. Read on device when the screen opens, and again when the
+    /// photo is replaced (`photoVersion`).
+    @State private var candidates: ReceiptFieldCandidates?
+    @State private var isReadingReceipt = false
+    @State private var photoVersion = 0
+
     init(entry: HistoryEntry, onCancel: @escaping () -> Void, onComplete: @escaping () -> Void) {
         self.entry = entry
         self.onCancel = onCancel
@@ -157,14 +164,16 @@ struct EditReceiptView: View {
                     .disabled(isSaving)
                 }
 
-                Section("Details") {
+                Section {
                     TextField("Merchant / Vendor", text: $vendor).disabled(isSaving)
+                    vendorSuggestions
                     HStack {
                         Text(AppCurrency.symbol(forCode: currencyCode))
                         TextField("Amount", text: $amount)
                             .keyboardType(.decimalPad)
                     }
                     .disabled(isSaving)
+                    amountSuggestions
                     Picker("Currency", selection: $currencyCode) {
                         // A code read off a receipt that isn't one of the
                         // usual picker choices stays selectable.
@@ -191,8 +200,10 @@ struct EditReceiptView: View {
                         }
                         .disabled(isSaving)
                     }
+                    currencySuggestion
                     DatePicker("Receipt Date", selection: $workDate, displayedComponents: .date)
                         .disabled(isSaving)
+                    dateSuggestions
                     TextField("Comments", text: $comments, axis: .vertical)
                         .lineLimit(2...4)
                         .disabled(isSaving)
@@ -250,6 +261,14 @@ struct EditReceiptView: View {
                         // speaks as a single "Scanned, Jan 1, 2026 at 3:00 PM"
                         // utterance instead of two disconnected fragments.
                         .accessibilityElement(children: .combine)
+                } header: {
+                    Text("Details")
+                } footer: {
+                    if isReadingReceipt {
+                        Label("Reading the receipt for suggestions…", systemImage: "text.viewfinder")
+                    } else if hasAnySuggestion {
+                        Text("Tap a suggestion to use what's printed on the receipt.")
+                    }
                 }
 
                 if let message {
@@ -302,6 +321,7 @@ struct EditReceiptView: View {
                 }
             }
         }
+        .task(id: photoVersion) { await readCandidates() }
         .onAppear {
             comments = LocalReceiptStore.comments(
                 category: entry.category, vendor: entry.vendor, workDate: entry.workDate,
@@ -537,6 +557,7 @@ struct EditReceiptView: View {
                 photoPickerItem = nil
                 newPhotoData = nil
                 newPhotoImage = nil
+                candidates = nil
             }
         } message: {
             Text("The vendor, date, and amount are kept — only the photo is removed. Takes effect once you save.")
@@ -651,6 +672,117 @@ struct EditReceiptView: View {
         newPhotoData = data
         newPhotoImage = image
         newPhotoKind = kind
+        photoVersion += 1
+    }
+
+    // MARK: - Suggestions from the receipt
+
+    private func readCandidates() async {
+        isReadingReceipt = true
+        defer { isReadingReceipt = false }
+        if let newPhotoData {
+            candidates = await ReceiptFieldCandidates.read(data: newPhotoData, isPDF: newPhotoKind == .pdf)
+        } else if !isPlaceholder, !deletePhoto,
+                  let url = LocalReceiptStore.existingFileURL(category: entry.category, filename: entry.receiptLink) {
+            candidates = await ReceiptFieldCandidates.read(fileURL: url)
+        } else {
+            candidates = nil
+        }
+    }
+
+    private var amountChoices: [ReceiptFieldCandidates.Amount] {
+        guard let amounts = candidates?.amounts else { return [] }
+        let current = DuplicateDetectionService.amountValue(amount)
+        // Only when the field disagrees with the receipt's best reading —
+        // a correct amount gets no row of alternatives under it.
+        guard let best = amounts.first, Double(best.value) != current else { return [] }
+        return amounts
+    }
+
+    private var vendorChoices: [String] {
+        let current = vendor.trimmingCharacters(in: .whitespaces)
+        let options = (candidates?.vendors ?? []).filter { !$0.isEmpty }
+        guard let best = options.first, best.caseInsensitiveCompare(current) != .orderedSame else { return [] }
+        return options
+    }
+
+    private var dateChoices: [String] {
+        let current = Self.workDateString(workDate)
+        let options = candidates?.dates ?? []
+        // Any printed date is a fine answer; offer them only when the
+        // field holds none of them.
+        guard !options.isEmpty, !options.contains(current) else { return [] }
+        return options
+    }
+
+    private var printedCurrency: String? {
+        guard let printed = candidates?.currency, printed != currencyCode else { return nil }
+        return printed
+    }
+
+    private var hasAnySuggestion: Bool {
+        !amountChoices.isEmpty || !vendorChoices.isEmpty || !dateChoices.isEmpty || printedCurrency != nil
+    }
+
+    @ViewBuilder
+    private var vendorSuggestions: some View {
+        if !vendorChoices.isEmpty {
+            SuggestionChips(items: vendorChoices.map { name in
+                .init(id: name, title: name, detail: nil,
+                      isCurrent: name.caseInsensitiveCompare(vendor.trimmingCharacters(in: .whitespaces)) == .orderedSame,
+                      accessibilityLabel: "Use vendor \(name)")
+            }) { vendor = $0 }
+            .disabled(isSaving)
+        }
+    }
+
+    @ViewBuilder
+    private var amountSuggestions: some View {
+        if !amountChoices.isEmpty {
+            let symbol = AppCurrency.symbol(forCode: candidates?.currency ?? currencyCode)
+            let current = DuplicateDetectionService.amountValue(amount)
+            SuggestionChips(items: amountChoices.map { option in
+                .init(id: option.value, title: "\(symbol)\(option.value)",
+                      detail: option.label.isEmpty ? nil : option.label,
+                      isCurrent: Double(option.value) == current,
+                      accessibilityLabel: "Use amount \(option.value)\(option.label.isEmpty ? "" : ", \(option.label)")")
+            }) { amount = $0 }
+            .disabled(isSaving)
+        }
+    }
+
+    @ViewBuilder
+    private var currencySuggestion: some View {
+        if let printed = printedCurrency {
+            Button {
+                currencyCode = printed
+            } label: {
+                Label("Receipt shows \(AppCurrency.symbol(forCode: printed)) (\(printed)) — use it",
+                      systemImage: "arrow.triangle.2.circlepath")
+                    .font(.subheadline)
+            }
+            .disabled(isSaving)
+        }
+    }
+
+    @ViewBuilder
+    private var dateSuggestions: some View {
+        if !dateChoices.isEmpty {
+            let current = Self.workDateString(workDate)
+            SuggestionChips(items: dateChoices.map { day in
+                let shown = Self.parseWorkDate(day).formatted(date: .abbreviated, time: .omitted)
+                return .init(id: day, title: shown, detail: nil, isCurrent: day == current,
+                             accessibilityLabel: "Use date \(shown)")
+            }) { workDate = Self.parseWorkDate($0) }
+            .disabled(isSaving)
+        }
+    }
+
+    private static func workDateString(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
     }
 
     private func save() {
@@ -754,5 +886,59 @@ private struct ImageQuickPreview: View {
                     }
                 }
         }
+    }
+}
+
+
+/// A row of one-tap choices under a field — what the receipt itself shows.
+/// The value already in the field is marked rather than hidden, so the
+/// row doesn't jump around as the user taps.
+private struct SuggestionChips: View {
+    struct Item: Identifiable {
+        let id: String
+        let title: String
+        let detail: String?
+        let isCurrent: Bool
+        let accessibilityLabel: String
+    }
+
+    let items: [Item]
+    let onPick: (String) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(items) { item in
+                    Button {
+                        onPick(item.id)
+                    } label: {
+                        HStack(spacing: 4) {
+                            if item.isCurrent {
+                                Image(systemName: "checkmark")
+                                    .font(.caption2.weight(.bold))
+                            }
+                            Text(item.title)
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                            if let detail = item.detail {
+                                Text(detail)
+                                    .font(.caption)
+                                    .foregroundStyle(item.isCurrent ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .foregroundStyle(item.isCurrent ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
+                        .background(
+                            Capsule().fill(item.isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.tint.opacity(0.12)))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item.accessibilityLabel)
+                    .accessibilityAddTraits(item.isCurrent ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .listRowSeparator(.hidden, edges: .top)
     }
 }

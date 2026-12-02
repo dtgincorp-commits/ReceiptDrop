@@ -433,6 +433,10 @@ struct ExtractedReceipt {
         // stored with the "$", leaving the receipt out of totals and amount
         // searches. Plain numbers ("245.6") pass through untouched.
         let amount = Self.plainAmount(amount)
+        // The symbol the review reasons below quote amounts with — the
+        // receipt's own currency, so a rupee receipt isn't questioned in "$".
+        let currencyCode = Self.resolveCurrency(modelCurrency: modelCurrency, sourceText: sourceText)
+        let money = currencyCode.isEmpty ? AppCurrency.current.symbol : AppCurrency.symbol(forCode: currencyCode)
         var needsReview = modelReportedLowConfidence
         var reason = modelReason
         var resolvedVendor = vendor
@@ -560,7 +564,7 @@ struct ExtractedReceipt {
                     // cannot have produced this figure by misreading a real
                     // line, only by inventing one. Keep the wording's lead
                     // in sync with that marker if either changes.
-                    reason = "No amount could be found on this image — please check $\(amount)."
+                    reason = "No amount could be found on this image — please check \(money)\(amount)."
                 }
             } else if !printed.isEmpty, !printed.contains(normalizedAmount) {
                 needsReview = true
@@ -588,10 +592,10 @@ struct ExtractedReceipt {
                    candidateValue != amountValue {
                     resolvedAmount = candidate
                     if reason.isEmpty {
-                        reason = "Amount read as $\(candidate) from the receipt — $\(amount) isn't printed on it. Please confirm."
+                        reason = "Amount read as \(money)\(candidate) from the receipt — \(money)\(amount) isn't printed on it. Please confirm."
                     }
                 } else if reason.isEmpty {
-                    reason = "Amount $\(amount) isn't printed on this receipt — please check it."
+                    reason = "Amount \(money)\(amount) isn't printed on this receipt — please check it."
                 }
             } else if !printed.isEmpty,
                       let candidate = ManualEntryOCRPrefill.likelyGrandTotal(in: sourceText),
@@ -711,19 +715,19 @@ struct ExtractedReceipt {
                     // than the printed total, no matter its size.
                     resolvedAmount = candidate
                     if reason.isEmpty {
-                        reason = "Amount read as $\(candidate) from the receipt's Total line — $\(amount) is a tip suggestion, not what was charged. Please confirm."
+                        reason = "Amount read as \(money)\(candidate) from the receipt's Total line — \(money)\(amount) is a tip suggestion, not what was charged. Please confirm."
                     }
                 } else if !candidateIsALabeledTotal {
                     if reason.isEmpty {
-                        reason = "Amount $\(amount) is printed here, but no Total line could be read to confirm it — please check it."
+                        reason = "Amount \(money)\(amount) is printed here, but no Total line could be read to confirm it — please check it."
                     }
                 } else if candidateValue > amountValue || modelFigureIsOnlyALineItem {
                     resolvedAmount = candidate
                     if reason.isEmpty {
-                        reason = "Amount read as $\(candidate) from the receipt's Total line — $\(amount) looks like a line item. Please confirm."
+                        reason = "Amount read as \(money)\(candidate) from the receipt's Total line — \(money)\(amount) looks like a line item. Please confirm."
                     }
                 } else if reason.isEmpty {
-                    reason = "Amount $\(amount) is printed here, but $\(candidate) looks like the total — please check which is right."
+                    reason = "Amount \(money)\(amount) is printed here, but \(money)\(candidate) looks like the total — please check which is right."
                 }
             }
 
@@ -745,7 +749,7 @@ struct ExtractedReceipt {
                 if expected > 0, resolvedValue > expected * 1.5 {
                     needsReview = true
                     if reason.isEmpty {
-                        reason = "Amount $\(resolvedAmount) is far more than this receipt's subtotal plus tax ($\(String(format: "%.2f", expected))) — please check it."
+                        reason = "Amount \(money)\(resolvedAmount) is far more than this receipt's subtotal plus tax (\(money)\(String(format: "%.2f", expected))) — please check it."
                     }
                 }
             }
@@ -949,7 +953,7 @@ struct ExtractedReceipt {
             vendorType: resolvedVendorType,
             needsReview: needsReview,
             reviewReason: reason,
-            currency: Self.resolveCurrency(modelCurrency: modelCurrency, sourceText: sourceText),
+            currency: currencyCode,
             currencyIsPrinted: sourceText.flatMap(AppCurrency.detectCode(in:)) != nil)
     }
 

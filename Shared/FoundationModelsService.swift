@@ -106,6 +106,24 @@ struct ReceiptDraft {
     var currency: String
 }
 
+/// The focused answer "Look Again" asks for — see
+/// `FoundationModelsService.lookAgain`.
+@available(iOS 26.0, *)
+@Generable
+struct LookAgainDraft {
+    @Guide(description: "The grand total actually paid, copied exactly from the list of printed amounts given in the prompt, as a plain number like 309.95. Empty string if none of them is the total.")
+    var grandTotal: String
+
+    @Guide(description: "The business name printed near the top of the receipt, such as a store, restaurant or company. Never a person's name from a payment line, a card network, or words like TOTAL or RECEIPT. Empty string if none is clearly printed.")
+    var businessName: String
+
+    @Guide(description: "The purchase date, copied exactly as printed. Empty string if none is printed. Never today's date.")
+    var purchaseDate: String
+
+    @Guide(description: "The ISO 4217 code of the currency the total is in, e.g. USD, INR, EUR, GBP, from the symbol or word printed (₹, Rs., €, £), or from Indian tax lines (GST, CGST, SGST) or the address or phone number when only a dollar sign or nothing is shown. OCR often misreads ₹ as a dollar sign or the digit 2. Empty string if you can't tell.")
+    var currency: String
+}
+
 /// One line item for on-device bill itemization ("Check a Bill"). Mirrors
 /// the item schema the cloud providers use in `BillItemizationService`.
 @available(iOS 26.0, *)
@@ -263,6 +281,61 @@ struct FoundationModelsService: ReceiptExtractor {
             modelReportedLowConfidence: draft.lowConfidence,
             modelReason: draft.reviewReason, sourceText: ocrText,
             modelCurrency: draft.currency)
+    }
+
+    // MARK: - Look Again
+
+    /// A second, narrower read for "Look Again": instead of "read this
+    /// receipt", the model gets the amounts actually printed on it — each
+    /// with the words beside it — and picks the one that was paid, plus the
+    /// business name, date and currency. Choosing from a short list is a far
+    /// easier job for a small model than finding a total in noisy text, and
+    /// it can't invent a number that isn't there. The answer then goes
+    /// through the same `ExtractedReceipt.build` checks as a scan.
+    func lookAgain(ocrText: String, printedAmounts: [ReceiptFieldCandidates.Amount],
+                   categoryContext: String = "") async throws -> ExtractedReceipt {
+        try Self.ensureModelAvailable()
+
+        let amountList = printedAmounts.isEmpty
+            ? "(none could be picked out — find the grand total in the text)"
+            : printedAmounts.map { "- \($0.value)\($0.label.isEmpty ? "" : "  (\($0.label))")" }
+                .joined(separator: "\n")
+
+        let instructions = """
+        You double-check a receipt that was already read once and may have been \
+        read wrong. Be careful and literal. Return only what the text supports.
+        """
+        let prompt = """
+        \(ExtractionPrompt.preamble(categoryContext: categoryContext, modelNormalizesDate: false))
+
+        Amounts printed on this receipt, with the words next to each:
+        \(amountList)
+
+        Which of these is the grand total that was actually paid? It is usually \
+        labelled Total, Grand Total, Amount Paid or Net Payable and comes after \
+        the subtotal and tax lines. Never pick a tax line (GST, CGST, SGST, VAT), \
+        a subtotal, a single item or a tip suggestion.
+
+        Receipt text (from OCR, may contain misread characters):
+        ---
+        \(ocrText)
+        ---
+        """
+
+        let session = LanguageModelSession(instructions: instructions)
+        let draft: LookAgainDraft
+        do {
+            draft = try await session.respond(to: prompt, generating: LookAgainDraft.self).content
+        } catch {
+            throw FoundationModelsError.modelUnavailable(error.localizedDescription)
+        }
+        return ExtractedReceipt.build(
+            vendor: draft.businessName.trimmingCharacters(in: .whitespacesAndNewlines),
+            rawWorkDate: draft.purchaseDate.trimmingCharacters(in: .whitespacesAndNewlines),
+            amount: draft.grandTotal.trimmingCharacters(in: .whitespacesAndNewlines),
+            comments: "", rawVendorType: "",
+            modelReportedLowConfidence: false, modelReason: "",
+            sourceText: ocrText, modelCurrency: draft.currency)
     }
 
     // MARK: - Bill itemization ("Check a Bill")

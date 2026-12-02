@@ -47,6 +47,8 @@ struct ReceiptsView: View {
     @AppStorage(AppConstants.DefaultsKeys.appCurrency, store: UserDefaults(suiteName: AppConstants.appGroupID))
     private var appCurrency: AppCurrency = .auto
     @State private var editingEntry: HistoryEntry?
+    /// The receipt being re-read by Look Again.
+    @State private var lookAgainEntry: HistoryEntry?
     /// The receipt whose note is being written in the note alert, and
     /// whether saving it also sets the receipt aside (the Review Later swipe)
     /// or only changes the note (the Note swipe, a flagged row's note pill).
@@ -1046,6 +1048,16 @@ struct ReceiptsView: View {
                                                 Label("Edit", systemImage: "pencil")
                                             }
                                             .tint(Theme.skyBlue)
+                                            // A second, on-device read of the photo — before
+                                            // Review Later, as the try-this-first fix.
+                                            if !SubmissionPipeline.isPlaceholderLabel(entry.receiptLink) {
+                                                Button {
+                                                    lookAgainEntry = entry
+                                                } label: {
+                                                    Label("Look Again", systemImage: "text.viewfinder")
+                                                }
+                                                .tint(.purple)
+                                            }
                                             // Only surfaced when there's actually a flag to
                                             // dismiss — this is the "the extracted data was
                                             // fine all along" shortcut, not a general-purpose
@@ -1168,6 +1180,16 @@ struct ReceiptsView: View {
                                             Label("Edit", systemImage: "pencil")
                                         }
                                         .tint(Theme.skyBlue)
+                                        // A second, on-device read of the photo — before
+                                        // Review Later, as the try-this-first fix.
+                                        if !SubmissionPipeline.isPlaceholderLabel(entry.receiptLink) {
+                                            Button {
+                                                lookAgainEntry = entry
+                                            } label: {
+                                                Label("Look Again", systemImage: "text.viewfinder")
+                                            }
+                                            .tint(.purple)
+                                        }
                                         // Same "flag was a false alarm" shortcut as the
                                         // search-results list above — only shown when
                                         // the entry is actually flagged.
@@ -1463,6 +1485,20 @@ struct ReceiptsView: View {
                 // accidental swipe-down was closing it before the user had
                 // finished reading.
                 .interactiveDismissDisabled(true)
+        }
+        .sheet(item: $lookAgainEntry) { entry in
+            LookAgainSheet(
+                entry: entry,
+                categoryContext: CategoryStore.shared.description(for: entry.category),
+                onDone: { changed in
+                    lookAgainEntry = nil
+                    if changed { reload() }
+                },
+                onEdit: {
+                    lookAgainEntry = nil
+                    // After this sheet has gone, so the two don't collide.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { editingEntry = entry }
+                })
         }
         .sheet(item: $editingEntry) { entry in
             EditReceiptView(

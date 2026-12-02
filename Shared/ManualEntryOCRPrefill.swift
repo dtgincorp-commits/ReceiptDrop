@@ -103,7 +103,7 @@ enum ManualEntryOCRPrefill {
     /// and deliberately exempts wording that means "this is the actual amount
     /// owed" even though it shares a trigger word — "Balance Due" must still
     /// count as a total, not get excluded just because it contains "balance".
-    private static func isStatementContextLine(_ line: String) -> Bool {
+    static func isStatementContextLine(_ line: String) -> Bool {
         let lower = line.lowercased()
         let statementTriggers = ["pro xtra", "spend", "statement", "rewards", "points", "balance"]
         guard statementTriggers.contains(where: { lower.contains($0) }) else { return false }
