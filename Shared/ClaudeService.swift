@@ -365,6 +365,16 @@ enum VisionLayoutService {
         let rightText: String   // price or empty for centered text
     }
 
+    /// The receipt as text, one printed row per line with its label and
+    /// number together ("GRAND TOT:  ₹1145"), where plain OCR often lists
+    /// every label first and every number after. Used for receipts whose
+    /// country notes rely on that pairing (`ReceiptCountryProfile`).
+    static func rowText(in data: Data) async -> String? {
+        guard let rows = try? await recognizeRowsViaRawOCR(in: data), !rows.isEmpty else { return nil }
+        return rows.map { [$0.leftText, $0.rightText].filter { !$0.isEmpty }.joined(separator: "  ") }
+            .joined(separator: "\n")
+    }
+
     /// Runs RecognizeDocumentsRequest on the image and converts the structured
     /// observation into "Name    Price" rows. Falls back to the flat-text OCR
     /// path if the document request fails.

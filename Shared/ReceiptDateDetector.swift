@@ -40,9 +40,26 @@ enum ReceiptDateDetector {
     /// de-duplicated. Dates on a line labelled as a non-transaction date
     /// (see `namesNonTransactionDate`) are excluded. Order is not
     /// meaningful.
-    static func dates(in text: String) -> [Date] {
+    /// `dayFirst`: an ambiguous "05/11/2026" is 5 November, as on Indian
+    /// receipts (`ReceiptCountryProfile`), not the US May 11.
+    static func dates(in text: String, dayFirst: Bool = false) -> [Date] {
         var days: [Date] = dataDetectorDates(in: text).dates
-        days.append(contentsOf: numericDates(in: text).dates)
+        let numeric = numericDates(in: text, dayFirst: dayFirst).dates
+        if dayFirst {
+            // Apple's date detector reads "05/11/2026" the US way (May 11)
+            // whatever the receipt; drop that reading where the day-first
+            // one (5 November) was found.
+            let calendar = Calendar(identifier: .gregorian)
+            let numericDays = Set(numeric.map { calendar.startOfDay(for: $0) })
+            days.removeAll { date in
+                let parts = calendar.dateComponents([.year, .month, .day], from: date)
+                guard let day = parts.day, let month = parts.month, day <= 12, day != month,
+                      let swapped = calendar.date(from: DateComponents(year: parts.year, month: day, day: month))
+                else { return false }
+                return numericDays.contains(calendar.startOfDay(for: swapped))
+            }
+        }
+        days.append(contentsOf: numeric)
 
         let calendar = Calendar.current
         var seen = Set<Date>()
@@ -264,7 +281,7 @@ enum ReceiptDateDetector {
     private static let numericDatePattern =
         #"(?<!\d)(\d{1,2})([/.\-])(\d{1,2})\2(\d{4}|\d{2})(?!\d)"#
 
-    private static func numericDates(in text: String) -> PassResult {
+    private static func numericDates(in text: String, dayFirst: Bool = false) -> PassResult {
         guard let regex = try? NSRegularExpression(pattern: numericDatePattern) else { return PassResult() }
         let fullRange = NSRange(text.startIndex..., in: text)
         let calendar = Calendar(identifier: .gregorian)
@@ -324,9 +341,10 @@ enum ReceiptDateDetector {
                 // "prefer the interpretation that yields a valid date"
                 // allowance: both orderings are valid dates here, so there
                 // is no correctness reason to discard the line, only a
-                // labeling choice.
-                month = first
-                day = second
+                // labeling choice. Day first where the receipt's
+                // country writes dates that way.
+                month = dayFirst ? second : first
+                day = dayFirst ? first : second
             } else {
                 continue
             }

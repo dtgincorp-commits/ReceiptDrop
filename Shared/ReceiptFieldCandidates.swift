@@ -38,9 +38,20 @@ struct ReceiptFieldCandidates: Equatable {
 
     init() {}
 
-    init(text: String, now: Date = Date(), calendar: Calendar = .current) {
+    /// `layoutText`: the receipt read row by row, when there is one.
+    init(text: String, layoutText: String? = nil, now: Date = Date(), calendar: Calendar = .current) {
+        let profile = ReceiptCountryProfile.detect(in: text)
         amounts = Self.amounts(in: text)
-        dates = Self.dates(in: text, now: now, calendar: calendar)
+        // The country's own reading of the amount paid comes first: an
+        // Indian "PAY: 3182" has no decimals, so the general reader above
+        // never sees it.
+        if let profile, let paid = profile.payable(rows: layoutText, flat: text, modelAmount: nil) {
+            let value = String(format: "%.2f", paid.value)
+            amounts.removeAll { $0.value == value }
+            amounts.insert(Amount(value: value, label: Self.clipped(paid.source)), at: 0)
+            amounts = Array(amounts.prefix(Self.maxAmounts))
+        }
+        dates = Self.dates(in: text, now: now, calendar: calendar, dayFirst: profile != nil)
         vendors = Array(ManualEntryOCRPrefill.vendorCandidates(in: text)
             .filter(Self.looksLikeName).prefix(Self.maxVendors))
         currency = AppCurrency.detectCode(in: text)
@@ -116,7 +127,7 @@ struct ReceiptFieldCandidates: Equatable {
         return cleaned.filter(\.isLetter).count >= 2 ? cleaned : ""
     }
 
-    private static func clipped(_ label: String) -> String {
+    static func clipped(_ label: String) -> String {
         label.count <= maxLabelLength ? label : String(label.prefix(maxLabelLength - 1)) + "…"
     }
 
@@ -142,7 +153,7 @@ struct ReceiptFieldCandidates: Equatable {
 
     /// Printed dates that could be a purchase date — not in the future,
     /// not absurdly old — newest first.
-    static func dates(in text: String, now: Date, calendar: Calendar) -> [String] {
+    static func dates(in text: String, now: Date, calendar: Calendar, dayFirst: Bool = false) -> [String] {
         let today = calendar.startOfDay(for: now)
         let oldest = calendar.date(byAdding: .year, value: -ExtractedReceipt.absurdlyOldYears, to: today) ?? .distantPast
         let formatter = DateFormatter()
@@ -150,7 +161,7 @@ struct ReceiptFieldCandidates: Equatable {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = calendar.timeZone
         formatter.dateFormat = "yyyy-MM-dd"
-        return ReceiptDateDetector.dates(in: text)
+        return ReceiptDateDetector.dates(in: text, dayFirst: dayFirst)
             .filter { $0 <= today && $0 >= oldest }
             .sorted(by: >)
             .prefix(maxDates)
@@ -172,7 +183,8 @@ extension ReceiptFieldCandidates {
     static func read(data: Data, isPDF: Bool) async -> ReceiptFieldCandidates? {
         let text = await readText(data: data, isPDF: isPDF)
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        let candidates = ReceiptFieldCandidates(text: text)
+        let layout = await layoutText(data: data, isPDF: isPDF, flat: text)
+        let candidates = ReceiptFieldCandidates(text: text, layoutText: layout)
         return candidates.isEmpty ? nil : candidates
     }
 
@@ -185,6 +197,13 @@ extension ReceiptFieldCandidates {
 
     static func readText(data: Data, isPDF: Bool) async -> String {
         isPDF ? await pdfText(data) : ((try? await VisionOCRService.recognizeText(in: data)) ?? "")
+    }
+
+    /// Row-by-row text, read only for a receipt from a country whose
+    /// notes need it (see `ReceiptCountryProfile`), and only for photos.
+    static func layoutText(data: Data, isPDF: Bool, flat: String) async -> String? {
+        guard !isPDF, ReceiptCountryProfile.detect(in: flat) != nil else { return nil }
+        return await VisionLayoutService.rowText(in: data)
     }
 
     private static let maxPDFPages = 3

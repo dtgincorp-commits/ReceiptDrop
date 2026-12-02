@@ -90,10 +90,13 @@ enum LookAgainService {
         guard !SubmissionPipeline.isPlaceholderLabel(entry.receiptLink),
               let url = LocalReceiptStore.existingFileURL(category: entry.category, filename: entry.receiptLink)
         else { return .unreadable }
-        let text = await ReceiptFieldCandidates.readText(fileURL: url)
+        guard let data = try? Data(contentsOf: url) else { return .unreadable }
+        let isPDF = url.pathExtension.lowercased() == "pdf"
+        let text = await ReceiptFieldCandidates.readText(data: data, isPDF: isPDF)
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .unreadable }
+        let layout = await ReceiptFieldCandidates.layoutText(data: data, isPDF: isPDF, flat: text)
 
-        let candidates = ReceiptFieldCandidates(text: text)
+        let candidates = ReceiptFieldCandidates(text: text, layoutText: layout)
         var proposal = LookAgainProposal()
         var extracted: ExtractedReceipt?
 
@@ -103,7 +106,8 @@ enum LookAgainService {
             switch FoundationModelsService.readiness {
             case .ready:
                 extracted = try? await FoundationModelsService().lookAgain(
-                    ocrText: text, printedAmounts: candidates.amounts, categoryContext: categoryContext)
+                    ocrText: text, printedAmounts: candidates.amounts, categoryContext: categoryContext,
+                    layoutText: layout)
                 proposal.usedAppleModel = extracted != nil
                 proposal.modelNote = extracted != nil ? nil
                     : "Apple Intelligence couldn't answer this time, \(LookAgainProposal.printedTextOnly)"
@@ -117,22 +121,25 @@ enum LookAgainService {
         }
         #endif
 
-        let result = extracted ?? printedTextReading(text, candidates: candidates)
-        let printed = ReceiptDateDetector.dates(in: text).map(Self.dayString)
+        let result = extracted ?? printedTextReading(text, candidates: candidates, layoutText: layout)
+        let dayFirst = ReceiptCountryProfile.detect(in: text) != nil
+        let printed = ReceiptDateDetector.dates(in: text, dayFirst: dayFirst).map(Self.dayString)
         proposal.changes = LookAgainProposal.changes(from: entry, to: result, printedDates: printed)
         if result.needsReview { proposal.doubt = result.reviewReason }
         return .proposal(proposal)
     }
 
     /// No model: the receipt's own text, through the same checks.
-    static func printedTextReading(_ text: String, candidates: ReceiptFieldCandidates) -> ExtractedReceipt {
+    static func printedTextReading(_ text: String, candidates: ReceiptFieldCandidates,
+                                   layoutText: String? = nil) -> ExtractedReceipt {
         ExtractedReceipt.build(
             vendor: candidates.vendors.first ?? "",
             rawWorkDate: candidates.dates.first ?? "",
-            amount: ManualEntryOCRPrefill.likelyGrandTotal(in: text) ?? "",
+            // The candidates already put a country's payable figure first.
+            amount: candidates.amounts.first?.value ?? ManualEntryOCRPrefill.likelyGrandTotal(in: text) ?? "",
             comments: "", rawVendorType: "",
             modelReportedLowConfidence: false, modelReason: "",
-            sourceText: text)
+            sourceText: text, layoutText: layoutText)
     }
 
     /// Saves the chosen changes the same way Edit does.

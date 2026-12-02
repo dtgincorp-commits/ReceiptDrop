@@ -189,7 +189,11 @@ struct FoundationModelsService: ReceiptExtractor {
         switch kind {
         case .image:
             let ocrText = (try? await VisionOCRService.recognizeText(in: data)) ?? ""
-            return try await extract(ocrText: ocrText, categoryContext: categoryContext)
+            // A receipt from a country with its own notes is read row by row
+            // too, so "GRAND TOT:" and its number stay together.
+            let layoutText = ReceiptCountryProfile.detect(in: ocrText) != nil
+                ? await VisionLayoutService.rowText(in: data) : nil
+            return try await extract(ocrText: ocrText, categoryContext: categoryContext, layoutText: layoutText)
 
         case .pdf:
             guard let doc = PDFDocument(data: data), doc.pageCount > 0 else {
@@ -231,7 +235,14 @@ struct FoundationModelsService: ReceiptExtractor {
     /// Text entry point — used directly by the Live Text "Scan Text" flow,
     /// and by `extract(data:kind:)` above once Vision has read the image.
     func extract(ocrText: String, categoryContext: String = "") async throws -> ExtractedReceipt {
+        try await extract(ocrText: ocrText, categoryContext: categoryContext, layoutText: nil)
+    }
+
+    /// `layoutText`: the same receipt read row by row, when it was.
+    func extract(ocrText: String, categoryContext: String,
+                 layoutText: String?) async throws -> ExtractedReceipt {
         try Self.ensureModelAvailable()
+        let profile = ReceiptCountryProfile.detect(in: ocrText)
 
         let vocabulary = VendorTypeToken.allValidValues.joined(separator: ", ")
         let preamble = ExtractionPrompt.preamble(categoryContext: categoryContext, modelNormalizesDate: false)
@@ -247,17 +258,19 @@ struct FoundationModelsService: ReceiptExtractor {
         corrections or additions; those are still line items, not totals. The \
         'amount' field must always be the bottom-of-receipt grand total — never an \
         individual item price, no matter how large.
-        """
+        """ + (profile.map { " " + $0.modelNotes } ?? "")
 
+        // Row-by-row text when there is some: one printed line per line, so
+        // each total sits beside its label.
         let prompt = """
         \(preamble)
 
-        Here is text recognized from a photo of a receipt via on-device OCR. It \
+        Here is text recognized from a photo of a receipt via on-device OCR\(layoutText == nil ? "" : ", one printed row per line"). It \
         may contain recognition noise (misread characters, garbled spacing). \
         Extract the receipt's details.
 
         ---
-        \(ocrText)
+        \(layoutText ?? ocrText)
         ---
         """
 
@@ -280,7 +293,7 @@ struct FoundationModelsService: ReceiptExtractor {
             rawVendorType: draft.vendorType,
             modelReportedLowConfidence: draft.lowConfidence,
             modelReason: draft.reviewReason, sourceText: ocrText,
-            modelCurrency: draft.currency)
+            modelCurrency: draft.currency, layoutText: layoutText)
     }
 
     // MARK: - Look Again
@@ -293,7 +306,8 @@ struct FoundationModelsService: ReceiptExtractor {
     /// it can't invent a number that isn't there. The answer then goes
     /// through the same `ExtractedReceipt.build` checks as a scan.
     func lookAgain(ocrText: String, printedAmounts: [ReceiptFieldCandidates.Amount],
-                   categoryContext: String = "") async throws -> ExtractedReceipt {
+                   categoryContext: String = "", layoutText: String? = nil) async throws -> ExtractedReceipt {
+        let profile = ReceiptCountryProfile.detect(in: ocrText)
         try Self.ensureModelAvailable()
 
         let amountList = printedAmounts.isEmpty
@@ -304,7 +318,7 @@ struct FoundationModelsService: ReceiptExtractor {
         let instructions = """
         You double-check a receipt that was already read once and may have been \
         read wrong. Be careful and literal. Return only what the text supports.
-        """
+        """ + (profile.map { " " + $0.modelNotes } ?? "")
         let prompt = """
         \(ExtractionPrompt.preamble(categoryContext: categoryContext, modelNormalizesDate: false))
 
@@ -316,9 +330,9 @@ struct FoundationModelsService: ReceiptExtractor {
         the subtotal and tax lines. Never pick a tax line (GST, CGST, SGST, VAT), \
         a subtotal, a single item or a tip suggestion.
 
-        Receipt text (from OCR, may contain misread characters):
+        Receipt text (from OCR, may contain misread characters\(layoutText == nil ? "" : "; one printed row per line")):
         ---
-        \(ocrText)
+        \(layoutText ?? ocrText)
         ---
         """
 
@@ -335,7 +349,7 @@ struct FoundationModelsService: ReceiptExtractor {
             amount: draft.grandTotal.trimmingCharacters(in: .whitespacesAndNewlines),
             comments: "", rawVendorType: "",
             modelReportedLowConfidence: false, modelReason: "",
-            sourceText: ocrText, modelCurrency: draft.currency)
+            sourceText: ocrText, modelCurrency: draft.currency, layoutText: layoutText)
     }
 
     // MARK: - Bill itemization ("Check a Bill")

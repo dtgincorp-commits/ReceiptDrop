@@ -426,7 +426,8 @@ struct ExtractedReceipt {
 
     static func build(vendor: String, rawWorkDate: String, amount: String, comments: String,
                       rawVendorType: String, modelReportedLowConfidence: Bool, modelReason: String,
-                      sourceText: String? = nil, modelCurrency: String = "") -> ExtractedReceipt {
+                      sourceText: String? = nil, modelCurrency: String = "",
+                      layoutText: String? = nil) -> ExtractedReceipt {
         // A model sometimes writes the amount as money ("$50.00", "1,234.50").
         // Taken as-is, that failed every `Double(amount)` below — flagged
         // "Amount missing or unreadable" though it was read fine — and was
@@ -437,6 +438,12 @@ struct ExtractedReceipt {
         // receipt's own currency, so a rupee receipt isn't questioned in "$".
         let currencyCode = Self.resolveCurrency(modelCurrency: modelCurrency, sourceText: sourceText)
         let money = currencyCode.isEmpty ? AppCurrency.current.symbol : AppCurrency.symbol(forCode: currencyCode)
+        // What's known about receipts from this receipt's country (India:
+        // where the amount paid is, day-first dates) — see
+        // `ReceiptCountryProfile`. `layoutText` is the same receipt read row
+        // by row, label and number together.
+        let profile = (sourceText ?? layoutText).flatMap(ReceiptCountryProfile.detect(in:))
+        let dayFirst = profile != nil
         var needsReview = modelReportedLowConfidence
         var reason = modelReason
         var resolvedVendor = vendor
@@ -754,9 +761,40 @@ struct ExtractedReceipt {
                 }
             }
         }
+        // The country's own rules for where the amount paid is printed
+        // outrank the general checks above, which were written for US
+        // receipts: on an Indian bill "Bill Total" and "Sub Total" come
+        // before GST, the paid figure is often whole rupees, and "₹" is
+        // misread as a digit.
+        if let profile,
+           let paid = profile.payable(rows: layoutText, flat: sourceText ?? "",
+                                      modelAmount: Double(resolvedAmount)) {
+            let current = Double(resolvedAmount)
+            if current.map({ abs($0 - paid.value) > 0.005 }) ?? true {
+                let figure = String(format: "%.2f", paid.value)
+                let note = "Amount read as \(money)\(figure) from the receipt's \(paid.source.isEmpty ? "total" : paid.source) line\(current.map { ", not \(money)\(String(format: "%.2f", $0))" } ?? "")."
+                resolvedAmount = figure
+                // An amount doubt from the general checks no longer applies.
+                if reason.hasPrefix("Amount") || reason.hasPrefix("No amount") { reason = "" }
+                if paid.addsUp {
+                    // Taxes add up to it: settled, but say what changed.
+                    if !needsReview || reason.isEmpty { needsReview = modelReportedLowConfidence }
+                } else {
+                    needsReview = true
+                    reason = reason.isEmpty ? "\(note) Please confirm." : "\(note) · \(reason)"
+                }
+            } else if paid.addsUp, reason.hasPrefix("Amount") || reason.hasPrefix("No amount") {
+                // The model was right and the taxes prove it.
+                reason = ""
+                needsReview = modelReportedLowConfidence
+            }
+        }
+
         // Accept any format receipts actually use (M/d/yy, MM/dd/yyyy, …), not
         // just yyyy-MM-dd — otherwise a correctly-read date in the receipt's
         // own format would be treated as "unreadable" and dropped for today.
+        // A day-first country's "27/11/26" is turned round first.
+        let rawWorkDate = dayFirst ? Self.dayFirstToISO(rawWorkDate) ?? rawWorkDate : rawWorkDate
         var resolvedWorkDate = ClaudeService.normalizeDate(rawWorkDate)
         if let parsed = ClaudeService.flexibleDate(rawWorkDate) {
             // Well-formed but implausible: a model working from noisy OCR
@@ -807,7 +845,7 @@ struct ExtractedReceipt {
             }
 
             if let sourceText, !dateRejected {
-                let printed = ReceiptDateDetector.dates(in: sourceText)
+                let printed = ReceiptDateDetector.dates(in: sourceText, dayFirst: dayFirst)
                 let parsedDay = calendar.startOfDay(for: parsed)
                 // Empty means either "no date-like string is printed here at
                 // all" or "one was printed but excluded as a non-transaction
@@ -912,7 +950,14 @@ struct ExtractedReceipt {
                 // certainly wrong. The first date printed is where the
                 // transaction date lives on almost every receipt, and the
                 // result is flagged either way, so the user still confirms.
-                let printed = ReceiptDateDetector.dates(in: sourceText)
+                // Only a date that could be a purchase date: OCR reads a
+                // handwritten "27/11/26" as "27/11/86" and that is not a
+                // 40-year-old receipt (SilkBazaar, Nov 2026).
+                let calendar = Calendar.current
+                let earliest = calendar.date(byAdding: .year, value: -absurdlyOldYears, to: Date())!
+                let latest = calendar.date(byAdding: .day, value: 1, to: Date())!
+                let printed = ReceiptDateDetector.dates(in: sourceText, dayFirst: dayFirst)
+                    .filter { $0 >= earliest && $0 <= latest }
                 if let first = printed.first {
                     let formatter = DateFormatter()
                     formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -944,7 +989,11 @@ struct ExtractedReceipt {
         // Only ever store a recognized token (built-in or custom) or empty —
         // never let a model's free-text deviation into the vocabulary
         // silently corrupt it.
-        let resolvedVendorType = VendorTypeToken.resolve(rawVendorType) ?? ""
+        var resolvedVendorType = VendorTypeToken.resolve(rawVendorType) ?? ""
+        // "Kailas Hotels" is a restaurant in India; the model left it blank.
+        if resolvedVendorType.isEmpty, let hint = profile?.vendorTypeHint(forVendor: resolvedVendor) {
+            resolvedVendorType = hint
+        }
         return ExtractedReceipt(
             vendor: resolvedVendor,
             workDate: resolvedWorkDate,
@@ -955,6 +1004,21 @@ struct ExtractedReceipt {
             reviewReason: reason,
             currency: currencyCode,
             currencyIsPrinted: sourceText.flatMap(AppCurrency.detectCode(in:)) != nil)
+    }
+
+    /// "27/11/26", "27-11-2026", "5.11.26" → "2026-11-27" for a country
+    /// that writes the day first; nil for anything else.
+    static func dayFirstToISO(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        guard let match = trimmed.range(of: #"^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4}|\d{2})"#,
+                                        options: .regularExpression) else { return nil }
+        let parts = trimmed[match].split(whereSeparator: { "/.-".contains($0) }).compactMap { Int($0) }
+        guard parts.count == 3, (1...31).contains(parts[0]), (1...12).contains(parts[1]) else { return nil }
+        // Two digits: this century unless that's in the future ("86" is
+        // 1986, which the age check then rejects rather than storing 2086).
+        let thisYear = Calendar.current.component(.year, from: Date())
+        let year = parts[2] >= 100 ? parts[2] : (2000 + parts[2] > thisYear + 1 ? 1900 + parts[2] : 2000 + parts[2])
+        return String(format: "%04d-%02d-%02d", year, parts[1], parts[0])
     }
 
     /// The printed text wins over the model when it names a currency
