@@ -95,6 +95,12 @@ struct ReceiptDropApp: App {
                 // removed. No-ops within milliseconds once everything is
                 // hashed, which is the normal case on every launch after the
                 // first.
+                // Receipts saved before every receipt carried its currency
+                // get the one they've been shown in, so a later change of
+                // home currency or Region can't relabel them. No-op after.
+                if SubmissionStore.pinMissingCurrencies() > 0 {
+                    NotificationCenter.default.post(name: .receiptDropDidUpdateHistory, object: nil)
+                }
                 ReceiptHashBackfillService.runOnForeground()
                 // Reads new or replaced photos for the "same paper saved
                 // twice" duplicate check; on device, receipt fields untouched.

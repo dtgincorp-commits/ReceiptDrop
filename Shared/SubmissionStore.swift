@@ -33,6 +33,11 @@ enum SubmissionStore {
     /// `mergeHistory` below is the deliberate exception — see its own
     /// comment for why Restore must not call `recordUse()`.
     static func appendHistory(_ entry: HistoryEntry) {
+        var entry = entry
+        // Every receipt carries its own currency, so changing the home
+        // currency (or the iPhone's Region) later never relabels it — see
+        // `pinMissingCurrencies`.
+        if entry.currencyCode.isEmpty { entry.currencyCode = AppCurrency.current.resolvedCode }
         var items = loadHistory()
         items.insert(entry, at: 0)
         if items.count > historyLimit { items = Array(items.prefix(historyLimit)) }
@@ -75,6 +80,25 @@ enum SubmissionStore {
         guard let index = items.firstIndex(where: { $0.id == entry.id }) else { return }
         items[index] = entry
         encode(items, key: AppConstants.DefaultsKeys.history)
+    }
+
+    /// Saves the currency on receipts that have none — receipts from before
+    /// every receipt carried one. They were shown in the home currency, so
+    /// that's what they get (USD for a US iPhone): without it, picking ₹ in
+    /// Settings or moving the iPhone's Region to India showed a $13.09
+    /// Chipotle receipt as ₹13.09 and added dollars to rupees in the total.
+    /// Only fills empty currencies; never changes one already saved. Runs
+    /// on foreground and is a no-op once every receipt has one.
+    @discardableResult
+    static func pinMissingCurrencies(to code: String = AppCurrency.current.resolvedCode) -> Int {
+        var items = loadHistory()
+        var count = 0
+        for index in items.indices where items[index].currencyCode.isEmpty {
+            items[index].currencyCode = code
+            count += 1
+        }
+        if count > 0 { encode(items, key: AppConstants.DefaultsKeys.history) }
+        return count
     }
 
     /// Sets only the printed-content fingerprint on each entry, on the
