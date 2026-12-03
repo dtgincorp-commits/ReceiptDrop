@@ -15,7 +15,7 @@ import Foundation
 /// Never uses a cloud provider, whatever is set up in Settings.
 struct LookAgainProposal: Equatable {
     enum Field: String, CaseIterable, Identifiable {
-        case vendor, amount, date, currency
+        case vendor, amount, date, currency, type
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -23,6 +23,7 @@ struct LookAgainProposal: Equatable {
             case .amount: return "Amount"
             case .date: return "Date"
             case .currency: return "Currency"
+            case .type: return "Type"
             }
         }
     }
@@ -74,6 +75,12 @@ struct LookAgainProposal: Equatable {
         if !extracted.currency.isEmpty, extracted.currency != oldCurrency,
            extracted.currencyIsPrinted || entry.currencyGuessed {
             result.append(Change(field: .currency, old: oldCurrency, new: extracted.currency))
+        }
+
+        // Only fills a missing type ("Kailas Hotels" → restaurant); a type
+        // the user chose is theirs.
+        if entry.vendorType.isEmpty, !extracted.vendorType.isEmpty {
+            result.append(Change(field: .type, old: "", new: extracted.vendorType))
         }
         return result
     }
@@ -152,12 +159,14 @@ enum LookAgainService {
             category: entry.category, vendor: entry.vendor, workDate: entry.workDate,
             amount: entry.amount, receiptFilename: entry.receiptLink)
         let newCurrency = changes.first(where: { $0.field == .currency })?.new
+        let newType = changes.first(where: { $0.field == .type })?.new
         return try SubmissionPipeline.updateEntry(
             old: entry, newCategory: entry.category,
             newVendor: value(.vendor, else: entry.vendor),
             newWorkDate: value(.date, else: entry.workDate),
             newAmount: value(.amount, else: entry.amount),
             newComments: comments,
+            newVendorType: newType,
             newCurrencyCode: newCurrency)
     }
 

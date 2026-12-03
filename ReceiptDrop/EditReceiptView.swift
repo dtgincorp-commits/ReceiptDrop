@@ -90,6 +90,7 @@ struct EditReceiptView: View {
     @State private var candidates: ReceiptFieldCandidates?
     @State private var isReadingReceipt = false
     @State private var photoVersion = 0
+    @State private var showReprocess = false
 
     init(entry: HistoryEntry, onCancel: @escaping () -> Void, onComplete: @escaping () -> Void) {
         self.entry = entry
@@ -338,6 +339,13 @@ struct EditReceiptView: View {
             }
         }
         .task(id: photoVersion) { await readCandidates() }
+        .sheet(isPresented: $showReprocess) {
+            LookAgainSheet(
+                entry: entry,
+                categoryContext: CategoryStore.shared.description(for: entry.category),
+                onDone: { _ in showReprocess = false },
+                onUse: fill(with:))
+        }
         .onAppear {
             comments = LocalReceiptStore.comments(
                 category: entry.category, vendor: entry.vendor, workDate: entry.workDate,
@@ -557,6 +565,17 @@ struct EditReceiptView: View {
                 Text((isPlaceholder || deletePhoto) ? "Add Photo" : "Replace Photo")
             }
             .disabled(isSaving)
+            // Reads the saved photo again; a just-picked replacement isn't
+            // saved yet, so there's nothing to re-read until Save.
+            if !isPlaceholder && !deletePhoto && newPhotoData == nil {
+                Button {
+                    showReprocess = true
+                } label: {
+                    Label("Re-process", systemImage: "text.viewfinder")
+                        .foregroundStyle(Theme.lookAgain)
+                }
+                .disabled(isSaving)
+            }
             if !isPlaceholder && !deletePhoto {
                 Button(role: .destructive) {
                     showDeletePhotoConfirm = true
@@ -689,6 +708,19 @@ struct EditReceiptView: View {
         newPhotoImage = image
         newPhotoKind = kind
         photoVersion += 1
+    }
+
+    /// Puts Re-process's chosen values into the form, unsaved.
+    private func fill(with changes: [LookAgainProposal.Change]) {
+        for change in changes {
+            switch change.field {
+            case .vendor: vendor = change.new
+            case .amount: amount = change.new
+            case .date: workDate = Self.parseWorkDate(change.new)
+            case .currency: currencyCode = change.new
+            case .type: selectedVendorType = change.new
+            }
+        }
     }
 
     // MARK: - Suggestions from the receipt

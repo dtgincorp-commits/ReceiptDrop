@@ -8,7 +8,11 @@ struct LookAgainSheet: View {
     let categoryContext: String
     let onDone: (_ changed: Bool) -> Void
     /// "Edit Instead" — for when the second read didn't fix it either.
-    let onEdit: () -> Void
+    /// nil when the sheet is opened from Edit itself.
+    var onEdit: (() -> Void)? = nil
+    /// From Edit: hand the chosen changes back to fill in the form, instead
+    /// of saving them here. The user saves (or cancels) in Edit.
+    var onUse: (([LookAgainProposal.Change]) -> Void)? = nil
 
     @State private var outcome: LookAgainService.Outcome?
     @State private var selected: Set<LookAgainProposal.Field> = []
@@ -111,6 +115,9 @@ struct LookAgainSheet: View {
                     Text(proposal.usedAppleModel
                          ? "Read on this iPhone with Apple Intelligence. Nothing was sent anywhere."
                          : "Read on this iPhone. Nothing was sent anywhere.")
+                    if onUse != nil {
+                        Text("Fills in the form. Nothing is saved until you tap Save.")
+                    }
                 }
             }
 
@@ -127,8 +134,10 @@ struct LookAgainSheet: View {
                         .frame(maxWidth: .infinity)
                 }
                 .disabled(selected.isEmpty)
-                Button("Edit Instead", action: onEdit)
-                    .frame(maxWidth: .infinity)
+                if let onEdit {
+                    Button("Edit Instead", action: onEdit)
+                        .frame(maxWidth: .infinity)
+                }
             }
         }
     }
@@ -147,8 +156,10 @@ struct LookAgainSheet: View {
             HStack {
                 Button("Done") { onDone(false) }
                     .buttonStyle(.borderedProminent)
-                Button("Edit", action: onEdit)
-                    .buttonStyle(.bordered)
+                if let onEdit {
+                    Button("Edit", action: onEdit)
+                        .buttonStyle(.bordered)
+                }
             }
             .padding(.top, 6)
         }
@@ -162,6 +173,11 @@ struct LookAgainSheet: View {
     }
 
     private func use(_ changes: [LookAgainProposal.Change]) {
+        if let onUse {
+            onUse(changes)
+            onDone(false)
+            return
+        }
         do {
             try LookAgainService.apply(changes, to: entry)
             onDone(true)
@@ -187,6 +203,8 @@ struct LookAgainSheet: View {
             return formatter.date(from: value)?.formatted(date: .abbreviated, time: .omitted) ?? value
         case .currency:
             return "\(AppCurrency.symbol(forCode: value)) \(value)"
+        case .type:
+            return value.isEmpty ? "None" : VendorTypeToken.displayName(for: value)
         }
     }
 }

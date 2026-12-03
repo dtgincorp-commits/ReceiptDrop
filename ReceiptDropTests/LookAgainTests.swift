@@ -87,6 +87,27 @@ final class LookAgainTests: XCTestCase {
             .first { $0.field == .currency }?.new, "EUR")
     }
 
+    /// Kailas coffee bill: Re-process offers ₹95 and fills the missing
+    /// type (a "Hotel" in India is a restaurant), but never replaces a type
+    /// the user chose.
+    func testReprocessFixesTheKailasCoffeeBillAndFillsAMissingType() {
+        let text = IndiaReceiptFixtures.kailasCoffeeFlat
+        let rows = IndiaReceiptFixtures.kailasCoffeeRows
+        var saved = HistoryEntry(category: category, vendor: "KAILAS HOTELS PVT. LTD.", workDate: "2026-11-27",
+                                 amount: "90.0", receiptLink: "k.jpg", timestamp: Date(), currencyCode: "INR")
+        let model = ExtractedReceipt.build(
+            vendor: "KAILAS HOTELS PVT. LTD.", rawWorkDate: "27/11/2026", amount: "90.00", comments: "",
+            rawVendorType: "", modelReportedLowConfidence: false, modelReason: "",
+            sourceText: text, modelCurrency: "INR", layoutText: rows)
+        let changes = LookAgainProposal.changes(from: saved, to: model, printedDates: ["2026-11-27"])
+        XCTAssertEqual(changes.first { $0.field == .amount }?.new, "95.00")
+        XCTAssertEqual(changes.first { $0.field == .type }?.new, "restaurant")
+        XCTAssertNil(changes.first { $0.field == .date })
+
+        saved.vendorType = "travel"
+        XCTAssertNil(LookAgainProposal.changes(from: saved, to: model, printedDates: []).first { $0.field == .type })
+    }
+
     /// Only the chosen fields are saved; Comments survive.
     func testApplyingSavesOnlyTheChosenFields() throws {
         try LocalReceiptStore.appendLog(vendor: "Neeraj", workDate: "2026-11-20", amount: "7.05",
