@@ -174,7 +174,8 @@ struct ReceiptsView: View {
         let entries = weekendFilter == .all
             ? self.entries
             : self.entries.filter { Self.isWeekend($0) == (weekendFilter == .weekendsOnly) }
-        guard let filterCategory else { return entries }
+        // Under All, categories set to Hide (see Customize) aren't listed.
+        guard let filterCategory else { return entries.filter { !categoryStore.isHiddenFromAll($0.category) } }
         // Case-insensitive on purpose. `CategoryStore.add` uppercases every
         // name it stores, but a receipt's own `category` string is whatever
         // it was when the receipt was saved — and restore writes entries
@@ -484,10 +485,25 @@ struct ReceiptsView: View {
         return filteredEntries.filter { !categoryStore.isLeftOutOfTotal($0.category) }
     }
 
+    /// "Hides INDIA TRIP NOV 2026 (41 receipts)" — so receipts never vanish
+    /// from All without saying why.
+    private var hiddenDetail: String? {
+        guard filterCategory == nil else { return nil }
+        let hidden = categoryStore.categories.compactMap { name -> (String, Int)? in
+            guard categoryStore.isHiddenFromAll(name) else { return nil }
+            let count = entries.filter { $0.category.caseInsensitiveCompare(name) == .orderedSame }.count
+            return count > 0 ? (name, count) : nil
+        }
+        guard !hidden.isEmpty else { return nil }
+        let count = hidden.reduce(0) { $0 + $1.1 }
+        return "Hides \(hidden.map(\.0).joined(separator: ", ")) (\(count) receipt\(count == 1 ? "" : "s"))"
+    }
+
     /// "Leaves out INDIA TRIP NOV 2026 ($1,020)" — so the All total never
     /// drops without saying why. Nil when nothing is left out.
     private var leftOutDetail: String? {
         if let filterCategory {
+            if categoryStore.isHiddenFromAll(filterCategory) { return "Hidden under All" }
             return categoryStore.isLeftOutOfTotal(filterCategory) ? "Left out of the All total" : nil
         }
         let leftOut = filteredEntries.filter { categoryStore.isLeftOutOfTotal($0.category) }
@@ -545,7 +561,7 @@ struct ReceiptsView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 if filterCategory == nil, categoryStore.categories.count > 1 {
-                    Button("Edit Total") { showTotalCategories = true }
+                    Button("Customize") { showTotalCategories = true }
                         .font(.caption.weight(.semibold))
                         .buttonStyle(.borderless)
                 }
@@ -557,6 +573,11 @@ struct ReceiptsView: View {
             }
             if let leftOutDetail {
                 Label(leftOutDetail, systemImage: "minus.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let hiddenDetail {
+                Label(hiddenDetail, systemImage: "eye.slash")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -1784,7 +1805,7 @@ struct ReceiptsView: View {
                     .id(String?.none as String?)
                     ForEach(categoryStore.categories, id: \.self) { category in
                         filterPill(label: category, isSelected: filterCategory == category,
-                                   leftOut: categoryStore.isLeftOutOfTotal(category)) {
+                                   mode: categoryStore.allViewMode(for: category)) {
                             filterCategory = (filterCategory == category) ? nil : category
                         }
                         .id(String?.some(category))
@@ -1801,12 +1822,14 @@ struct ReceiptsView: View {
         }
     }
 
-    private func filterPill(label: String, isSelected: Bool, leftOut: Bool = false,
+    private func filterPill(label: String, isSelected: Bool,
+                            mode: CategoryStore.AllViewMode = .showAndCount,
                             action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        let leftOut = mode != .showAndCount
+        return Button(action: action) {
             HStack(spacing: 4) {
                 if leftOut {
-                    Image(systemName: "minus.circle")
+                    Image(systemName: mode.systemImage)
                         .accessibilityHidden(true)
                 }
                 Text(label)
@@ -1821,7 +1844,8 @@ struct ReceiptsView: View {
             .opacity(leftOut && !isSelected ? 0.45 : 1)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(leftOut ? "\(label), left out of total" : label)
+        .accessibilityLabel(mode == .hide ? "\(label), hidden under All"
+                            : leftOut ? "\(label), left out of total" : label)
     }
 
     /// Collapses every month (which also hides the days beneath it) while

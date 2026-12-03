@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// "Edit Total": which categories the All total adds up. One checklist,
-/// so it's plain what counts — a long-press on a scrolling pill was easy
-/// to land on the wrong category.
+/// "Customize": how each category appears under All — shown and counted in
+/// the total, shown but not counted, or hidden. One list, so it's plain
+/// what All includes (a long-press on a scrolling pill was easy to land on
+/// the wrong category). Tapping a category's pill always shows it in full.
 struct TotalCategoriesSheet: View {
     @ObservedObject var categoryStore: CategoryStore
     @Environment(\.dismiss) private var dismiss
@@ -12,29 +13,13 @@ struct TotalCategoriesSheet: View {
             List {
                 Section {
                     ForEach(categoryStore.categories, id: \.self) { category in
-                        let counted = !categoryStore.isLeftOutOfTotal(category)
-                        Button {
-                            categoryStore.setLeftOutOfTotal(counted, for: category)
-                        } label: {
-                            HStack {
-                                Text(category)
-                                    .foregroundStyle(counted ? .primary : .secondary)
-                                Spacer()
-                                Image(systemName: counted ? "checkmark.circle.fill" : "circle")
-                                    .font(.title3)
-                                    .foregroundStyle(counted ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(counted ? .isSelected : [])
-                        .accessibilityHint(counted ? "Counted in the total" : "Left out of the total")
+                        row(category)
                     }
                 } footer: {
-                    Text("Unticked categories still show under All; only the total leaves them out. Tapping a category's pill still shows its own total.")
+                    Text("Show, Don't Count lists the receipts but leaves them out of the total. Hide leaves them out of both. Tapping a category's pill still shows all its receipts and its own total.")
                 }
             }
-            .navigationTitle("Count in Total")
+            .navigationTitle("Under All")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -43,5 +28,21 @@ struct TotalCategoriesSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private func row(_ category: String) -> some View {
+        let mode = categoryStore.allViewMode(for: category)
+        return Picker(selection: Binding(
+            get: { mode },
+            set: { categoryStore.setAllViewMode($0, for: category) })
+        ) {
+            ForEach(CategoryStore.AllViewMode.allCases) { option in
+                Label(option.title, systemImage: option.systemImage).tag(option)
+            }
+        } label: {
+            Text(category)
+                .foregroundStyle(mode == .showAndCount ? .primary : .secondary)
+        }
+        .pickerStyle(.menu)
     }
 }

@@ -17,6 +17,10 @@ final class CategoryStore: ObservableObject {
     /// work receipts). Their receipts still show under All; only the total
     /// skips them, and says so. Stored uppercased.
     @Published private(set) var leftOutOfTotal: Set<String>
+    /// Categories whose receipts don't show under All at all (and so aren't
+    /// in its total either). Tapping the category's pill still shows them.
+    /// Stored uppercased.
+    @Published private(set) var hiddenFromAll: Set<String>
 
     private let defaults: UserDefaults
 
@@ -30,6 +34,7 @@ final class CategoryStore: ObservableObject {
         categories = resolvedCategories
         descriptions = (defaults.dictionary(forKey: AppConstants.DefaultsKeys.categoryDescriptions) as? [String: String]) ?? [:]
         leftOutOfTotal = Set(defaults.stringArray(forKey: AppConstants.DefaultsKeys.categoriesLeftOutOfTotal) ?? [])
+        hiddenFromAll = Set(defaults.stringArray(forKey: AppConstants.DefaultsKeys.categoriesHiddenFromAll) ?? [])
         if savedCategories?.isEmpty != false {
             defaults.set(resolvedCategories, forKey: AppConstants.DefaultsKeys.categories)
         }
@@ -64,6 +69,7 @@ final class CategoryStore: ObservableObject {
         for index in offsets {
             descriptions.removeValue(forKey: categories[index])
             leftOutOfTotal.remove(categories[index].uppercased())
+            hiddenFromAll.remove(categories[index].uppercased())
         }
         persistLeftOutOfTotal()
         categories.remove(atOffsets: offsets)
@@ -103,12 +109,56 @@ final class CategoryStore: ObservableObject {
             leftOutOfTotal.insert(category.uppercased())
         } else {
             leftOutOfTotal.remove(category.uppercased())
+            hiddenFromAll.remove(category.uppercased())  // counted means shown
         }
         persistLeftOutOfTotal()
     }
 
     private func persistLeftOutOfTotal() {
         defaults.set(leftOutOfTotal.sorted(), forKey: AppConstants.DefaultsKeys.categoriesLeftOutOfTotal)
+        defaults.set(hiddenFromAll.sorted(), forKey: AppConstants.DefaultsKeys.categoriesHiddenFromAll)
+    }
+
+    /// How a category appears under All.
+    enum AllViewMode: String, CaseIterable, Identifiable {
+        case showAndCount, showOnly, hide
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .showAndCount: return "Show and Count"
+            case .showOnly: return "Show, Don't Count"
+            case .hide: return "Hide"
+            }
+        }
+        var systemImage: String {
+            switch self {
+            case .showAndCount: return "checkmark.circle"
+            case .showOnly: return "minus.circle"
+            case .hide: return "eye.slash"
+            }
+        }
+    }
+
+    func isHiddenFromAll(_ category: String) -> Bool {
+        hiddenFromAll.contains(category.uppercased())
+    }
+
+    func allViewMode(for category: String) -> AllViewMode {
+        if isHiddenFromAll(category) { return .hide }
+        return isLeftOutOfTotal(category) ? .showOnly : .showAndCount
+    }
+
+    func setAllViewMode(_ mode: AllViewMode, for category: String) {
+        let key = category.uppercased()
+        switch mode {
+        case .showAndCount:
+            hiddenFromAll.remove(key); leftOutOfTotal.remove(key)
+        case .showOnly:
+            hiddenFromAll.remove(key); leftOutOfTotal.insert(key)
+        case .hide:
+            hiddenFromAll.insert(key); leftOutOfTotal.insert(key)
+        }
+        persistLeftOutOfTotal()
     }
 
     private func persist() {

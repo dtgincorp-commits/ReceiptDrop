@@ -30,4 +30,22 @@ final class CategoryTotalTests: XCTestCase {
         store.remove(named: category)
         XCTAssertFalse(store.isLeftOutOfTotal(category))
     }
+
+    func testThreeWaysToShowACategoryUnderAll() {
+        store.add(category)
+        XCTAssertEqual(store.allViewMode(for: category), .showAndCount)
+        store.setAllViewMode(.showOnly, for: category)
+        XCTAssertTrue(store.isLeftOutOfTotal(category))
+        XCTAssertFalse(store.isHiddenFromAll(category))
+        store.setAllViewMode(.hide, for: category)
+        XCTAssertTrue(store.isHiddenFromAll(category.lowercased()))
+        XCTAssertTrue(store.isLeftOutOfTotal(category), "hidden is never counted")
+        store.setAllViewMode(.showAndCount, for: category)
+        XCTAssertFalse(store.isHiddenFromAll(category))
+        XCTAssertFalse(store.isLeftOutOfTotal(category))
+
+        store.setAllViewMode(.hide, for: category)
+        store.remove(named: category)
+        XCTAssertFalse(store.isHiddenFromAll(category))
+    }
 }

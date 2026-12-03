@@ -339,11 +339,17 @@ struct CategoryDetailView: View {
                         Text("\(entries.count)").foregroundStyle(.secondary)
                     }
                 }
-                Toggle("Count in All Total", isOn: Binding(
-                    get: { !categoryStore.isLeftOutOfTotal(category) },
-                    set: { categoryStore.setLeftOutOfTotal(!$0, for: category) }))
+                Picker("Under All", selection: Binding(
+                    get: { categoryStore.allViewMode(for: category) },
+                    set: { categoryStore.setAllViewMode($0, for: category) })
+                ) {
+                    ForEach(CategoryStore.AllViewMode.allCases) { option in
+                        Label(option.title, systemImage: option.systemImage).tag(option)
+                    }
+                }
+                .pickerStyle(.menu)
             } footer: {
-                Text("Turn off to keep this category's receipts out of the total shown under All, e.g. a vacation. They still appear in the list and in this category's own total.")
+                Text("How this category appears in the All view, e.g. keep a vacation out of the total, or hide it. Its own receipts and total are always shown when you pick it.")
             }
 
             Section {
