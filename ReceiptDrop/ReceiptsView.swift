@@ -521,12 +521,8 @@ struct ReceiptsView: View {
     /// A non-nil code overrides just the currency shown, independent of the
     /// device's region.
     private static func currencyString(_ value: Double, currencyCode: String?) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
+        let formatter = AppCurrency.currencyFormatter(code: currencyCode)
         formatter.maximumFractionDigits = 0
-        if let currencyCode {
-            formatter.currencyCode = currencyCode
-        }
         return formatter.string(from: NSNumber(value: value)) ?? "$\(Int(value))"
     }
 
@@ -2422,13 +2418,9 @@ private struct ReceiptRow: View {
     /// is worse than showing an unformatted one.
     private static func rowAmountString(_ raw: String, currencyCode: String?) -> String {
         guard let value = Double(raw) else { return raw }
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
+        let formatter = AppCurrency.currencyFormatter(code: currencyCode)
         formatter.minimumFractionDigits = 2
         formatter.maximumFractionDigits = 2
-        if let currencyCode {
-            formatter.currencyCode = currencyCode
-        }
         return formatter.string(from: NSNumber(value: value)) ?? raw
     }
 

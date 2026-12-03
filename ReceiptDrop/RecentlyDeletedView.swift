@@ -145,9 +145,7 @@ private struct DeletedReceiptRow: View {
 
     private var amountString: String {
         guard let value = Double(item.entry.amount) else { return item.entry.amount }
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        if let currencyCode { formatter.currencyCode = currencyCode }
+        let formatter = AppCurrency.currencyFormatter(code: currencyCode)
         return formatter.string(from: NSNumber(value: value)) ?? item.entry.amount
     }
 

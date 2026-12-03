@@ -113,12 +113,27 @@ enum AppCurrency: String, CaseIterable, Identifiable {
     /// An amount formatted in a given currency. `code` nil or empty uses the
     /// device's own currency, the same default `.auto` has always had.
     static func format(_ value: Double, code: String?, fractionDigits: Int = 2) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
+        let formatter = currencyFormatter(code: code)
         formatter.minimumFractionDigits = fractionDigits
         formatter.maximumFractionDigits = fractionDigits
-        if let code, !code.isEmpty { formatter.currencyCode = code }
         return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.\(fractionDigits)f", value)
+    }
+
+    /// A currency formatter for `code` (nil or empty: the device's own
+    /// currency). Rupees are grouped the Indian way — ₹43,12,489, ₹1,00,000
+    /// (lakh), ₹1,00,00,000 (crore) — whatever the iPhone's region, as
+    /// Indian receipts, banks and newspapers write them; every other
+    /// currency keeps the iPhone's own style ($46,215).
+    static func currencyFormatter(code: String?) -> NumberFormatter {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        if let code, !code.isEmpty { formatter.currencyCode = code }
+        let effective = (code?.isEmpty == false ? code : nil) ?? Locale.current.currency?.identifier
+        if effective?.uppercased() == "INR" {
+            formatter.locale = Locale(identifier: "en_IN")
+            formatter.currencyCode = "INR"
+        }
+        return formatter
     }
 
     /// A model's or OCR's answer turned into an ISO code, or nil when it
