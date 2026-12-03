@@ -64,15 +64,18 @@ struct ReceiptFieldCandidates: Equatable {
     /// rows and loyalty/statement lines are left out — they're printed, but
     /// never what was paid.
     static func amounts(in text: String) -> [Amount] {
-        let grandTotal = ManualEntryOCRPrefill.likelyGrandTotal(in: text)
-            .flatMap(Double.init).map { String(format: "%.2f", $0) }
         let lines = text.components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
+        let onContactLines = Set(lines.filter(isContactOrReferenceLine).flatMap(ReceiptAmountDetector.amounts(in:)))
+        let grandTotal = ManualEntryOCRPrefill.likelyGrandTotal(in: text)
+            .flatMap(Double.init).map { String(format: "%.2f", $0) }
+            .flatMap { onContactLines.contains($0) ? nil : $0 }
 
         var best: [String: (amount: Amount, rank: Int)] = [:]
         for (index, line) in lines.enumerated() {
             if ManualEntryOCRPrefill.isGratuitySuggestionLine(line)
-                || ManualEntryOCRPrefill.isStatementContextLine(line) { continue }
+                || ManualEntryOCRPrefill.isStatementContextLine(line)
+                || isContactOrReferenceLine(line) { continue }
             let found = ReceiptAmountDetector.amounts(in: line)
             guard !found.isEmpty else { continue }
             let label = Self.label(for: line, previous: index > 0 ? lines[index - 1] : nil,
@@ -144,9 +147,19 @@ struct ReceiptFieldCandidates: Equatable {
         return 4
     }
 
-    /// "Register: 2", "Cashier: J.M." are receipt fields, not businesses.
+    /// A phone number, GST/licence number or bill number — "PhoneNo. :
+    /// 0484 2374111,12" is not ₹2,374,111.12 (Kalyan Silks).
+    static func isContactOrReferenceLine(_ line: String) -> Bool {
+        line.range(of: #"(?i)\b(?:ph(?:one)?\s*(?:no)?|mob(?:ile)?|tel|fax|whatsapp|gstin?|fssai|cin|pan|invoice\s*no|bill\s*no|order\s*no)\b\.?\s*[:#-]"#,
+                   options: .regularExpression) != nil
+    }
+
+    /// "Register: 2", "Cashier: J.M." are receipt fields, not businesses;
+    /// "TAX INVOICE" and "ORIGINAL COPY" are the paper's heading.
     static func looksLikeName(_ candidate: String) -> Bool {
-        !candidate.contains(":") && candidate.filter(\.isLetter).count >= 2
+        guard !candidate.contains(":"), candidate.filter(\.isLetter).count >= 2 else { return false }
+        let heading = #"(?i)^\W*(?:(?:tax|retail|gst|sales|cash)\s+)?(?:invoice|receipt|bill|memo|cash\s+memo)(?:\s+cum\s+\w+)?\W*$|^\W*(?:original|duplicate|customer|merchant)(?:\s+(?:copy|for\s+recipient))?\W*$"#
+        return candidate.range(of: heading, options: .regularExpression) == nil
     }
 
     // MARK: - Dates

@@ -162,4 +162,21 @@ final class ReceiptFieldCandidatesTests: XCTestCase {
         XCTAssertTrue(extracted.reviewReason.contains("₹"), extracted.reviewReason)
         XCTAssertFalse(extracted.reviewReason.contains("$"), extracted.reviewReason)
     }
+
+    /// Kalyan Silks: the shop's phone number ("0484 2374111,12") and the
+    /// paper's heading ("TAX INVOICE", "ORIGINAL COPY") aren't suggestions;
+    /// Net Payable ₹11,941 comes first.
+    func testKalyanSuggestionsLeaveOutPhoneNumberAndHeadings() {
+        let c = ReceiptFieldCandidates(text: IndiaReceiptFixtures.kalyanFlat, layoutText: IndiaReceiptFixtures.kalyanRows)
+        XCTAssertEqual(c.amounts.first?.value, "11941.00")
+        XCTAssertFalse(c.amounts.contains { $0.value.hasPrefix("2374111") }, "\(c.amounts)")
+        XCTAssertFalse(c.vendors.contains { $0.uppercased().contains("INVOICE") || $0.uppercased().contains("COPY") },
+                       "\(c.vendors)")
+        XCTAssertTrue(ReceiptFieldCandidates.isContactOrReferenceLine("PhoneNo. : 0484 2374111,12"))
+        XCTAssertTrue(ReceiptFieldCandidates.isContactOrReferenceLine("Tel: 555-1234"))
+        XCTAssertFalse(ReceiptFieldCandidates.isContactOrReferenceLine("Total: 25.00"))
+        XCTAssertFalse(ReceiptFieldCandidates.isContactOrReferenceLine("Hotel: 120.00"))
+        XCTAssertTrue(ReceiptFieldCandidates.looksLikeName("Kalyan Silks Trichur Pvt Ltd"))
+        XCTAssertTrue(ReceiptFieldCandidates.looksLikeName("Invoice Ninja Cafe"))
+    }
 }
