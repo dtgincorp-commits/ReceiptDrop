@@ -63,6 +63,7 @@ enum AppConstants {
     enum DefaultsKeys {
         static let categories = "categories"
         static let categoryDescriptions = "categoryDescriptions"
+        static let categoriesLeftOutOfTotal = "categoriesLeftOutOfTotal"  // see CategoryStore.leftOutOfTotal
         static let history = "submissionHistory"
         static let retryQueue = "retryQueue"               // failed submissions awaiting retry
         static let extractionProvider = "extractionProvider"

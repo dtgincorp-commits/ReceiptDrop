@@ -13,6 +13,10 @@ final class CategoryStore: ObservableObject {
     /// better Comments. Categories with no description simply aren't present
     /// in this dictionary.
     @Published private(set) var descriptions: [String: String]
+    /// Categories left out of the All total (a vacation kept alongside
+    /// work receipts). Their receipts still show under All; only the total
+    /// skips them, and says so. Stored uppercased.
+    @Published private(set) var leftOutOfTotal: Set<String>
 
     private let defaults: UserDefaults
 
@@ -25,6 +29,7 @@ final class CategoryStore: ObservableObject {
         self.defaults = defaults
         categories = resolvedCategories
         descriptions = (defaults.dictionary(forKey: AppConstants.DefaultsKeys.categoryDescriptions) as? [String: String]) ?? [:]
+        leftOutOfTotal = Set(defaults.stringArray(forKey: AppConstants.DefaultsKeys.categoriesLeftOutOfTotal) ?? [])
         if savedCategories?.isEmpty != false {
             defaults.set(resolvedCategories, forKey: AppConstants.DefaultsKeys.categories)
         }
@@ -56,7 +61,11 @@ final class CategoryStore: ObservableObject {
     }
 
     func remove(at offsets: IndexSet) {
-        for index in offsets { descriptions.removeValue(forKey: categories[index]) }
+        for index in offsets {
+            descriptions.removeValue(forKey: categories[index])
+            leftOutOfTotal.remove(categories[index].uppercased())
+        }
+        persistLeftOutOfTotal()
         categories.remove(atOffsets: offsets)
         persist()
         persistDescriptions()
@@ -81,6 +90,25 @@ final class CategoryStore: ObservableObject {
             descriptions[category] = trimmed
         }
         persistDescriptions()
+    }
+
+    /// Case-insensitive, like the category filter: a receipt's own category
+    /// string may differ in case from the stored name.
+    func isLeftOutOfTotal(_ category: String) -> Bool {
+        leftOutOfTotal.contains(category.uppercased())
+    }
+
+    func setLeftOutOfTotal(_ leftOut: Bool, for category: String) {
+        if leftOut {
+            leftOutOfTotal.insert(category.uppercased())
+        } else {
+            leftOutOfTotal.remove(category.uppercased())
+        }
+        persistLeftOutOfTotal()
+    }
+
+    private func persistLeftOutOfTotal() {
+        defaults.set(leftOutOfTotal.sorted(), forKey: AppConstants.DefaultsKeys.categoriesLeftOutOfTotal)
     }
 
     private func persist() {

@@ -63,11 +63,14 @@ enum CategoryRenameService {
         // Carry the description across under the new name — a rename is the
         // same category continuing under a new label, not a fresh one.
         let description = CategoryStore.shared.description(for: oldName)
+        let leftOut = CategoryStore.shared.isLeftOutOfTotal(oldName)
         _ = CategoryStore.shared.add(newName)
         if !description.isEmpty {
             CategoryStore.shared.setDescription(description, for: newName)
         }
         CategoryStore.shared.remove(named: oldName)
+        // After the remove: a rename that only changes case shares the key.
+        if leftOut { CategoryStore.shared.setLeftOutOfTotal(true, for: newName) }
         BackupSettings.lastBackupDate = Date()
 
         return RenameSummary(receiptsRenamed: entries.count, backupFilename: backupURL.lastPathComponent)

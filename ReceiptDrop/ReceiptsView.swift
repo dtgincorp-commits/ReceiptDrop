@@ -472,7 +472,31 @@ struct ReceiptsView: View {
     /// The shown receipts added up in the user's own currency, foreign ones
     /// through their conversion — see `HomeCurrencyTotal`.
     private var summaryTotal: HomeCurrencyTotal {
-        HomeCurrencyTotal(filteredEntries, home: appCurrency.resolvedCode, fallback: appCurrency)
+        HomeCurrencyTotal(totalledEntries, home: appCurrency.resolvedCode, fallback: appCurrency)
+    }
+
+    /// The receipts the total adds up: under All, everything except the
+    /// categories left out of the total; with a category picked, all of it
+    /// (picking a left-out category still shows what it cost).
+    private var totalledEntries: [HistoryEntry] {
+        guard filterCategory == nil else { return filteredEntries }
+        return filteredEntries.filter { !categoryStore.isLeftOutOfTotal($0.category) }
+    }
+
+    /// "Leaves out INDIA TRIP NOV 2026 ($1,020)" — so the All total never
+    /// drops without saying why. Nil when nothing is left out.
+    private var leftOutDetail: String? {
+        if let filterCategory {
+            return categoryStore.isLeftOutOfTotal(filterCategory) ? "Left out of the All total" : nil
+        }
+        let leftOut = filteredEntries.filter { categoryStore.isLeftOutOfTotal($0.category) }
+        guard !leftOut.isEmpty else { return nil }
+        let names = categoryStore.categories.filter { name in
+            categoryStore.isLeftOutOfTotal(name)
+                && leftOut.contains { $0.category.caseInsensitiveCompare(name) == .orderedSame }
+        }
+        let amount = HomeCurrencyTotal(leftOut, home: appCurrency.resolvedCode, fallback: appCurrency).total
+        return "Leaves out \(names.joined(separator: ", ")) (\(Self.currencyString(amount, currencyCode: appCurrency.resolvedCode)))"
     }
 
     /// `currencyCode` is `nil` for `.auto`, which leaves the formatter's
@@ -515,12 +539,17 @@ struct ReceiptsView: View {
                 // line below already says what was converted.
                 Text(Self.currencyString(summary.total, currencyCode: summary.home))
                     .font(.system(size: 22, weight: .bold, design: .rounded))
-                Text("· \(filteredEntries.count) receipt\(filteredEntries.count == 1 ? "" : "s")")
+                Text("· \(totalledEntries.count) receipt\(totalledEntries.count == 1 ? "" : "s")")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             if let detail = Self.summaryDetail(summary) {
                 Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let leftOutDetail {
+                Label(leftOutDetail, systemImage: "minus.circle")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -1744,8 +1773,24 @@ struct ReceiptsView: View {
                     }
                     .id(String?.none as String?)
                     ForEach(categoryStore.categories, id: \.self) { category in
-                        filterPill(label: category, isSelected: filterCategory == category) {
+                        filterPill(label: category, isSelected: filterCategory == category,
+                                   leftOut: categoryStore.isLeftOutOfTotal(category)) {
                             filterCategory = (filterCategory == category) ? nil : category
+                        }
+                        .contextMenu {
+                            if categoryStore.isLeftOutOfTotal(category) {
+                                Button {
+                                    categoryStore.setLeftOutOfTotal(false, for: category)
+                                } label: {
+                                    Label("Include in Total", systemImage: "plus.circle")
+                                }
+                            } else {
+                                Button {
+                                    categoryStore.setLeftOutOfTotal(true, for: category)
+                                } label: {
+                                    Label("Leave Out of Total", systemImage: "minus.circle")
+                                }
+                            }
                         }
                         .id(String?.some(category))
                     }
@@ -1761,17 +1806,25 @@ struct ReceiptsView: View {
         }
     }
 
-    private func filterPill(label: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+    private func filterPill(label: String, isSelected: Bool, leftOut: Bool = false,
+                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label)
-                .font(.caption.weight(.bold))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(isSelected ? Theme.skyBlueBright : Color.gray.opacity(0.15))
-                .foregroundStyle(isSelected ? .white : .primary)
-                .clipShape(Capsule())
+            HStack(spacing: 4) {
+                if leftOut {
+                    Image(systemName: "minus.circle")
+                        .accessibilityHidden(true)
+                }
+                Text(label)
+            }
+            .font(.caption.weight(.bold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(isSelected ? Theme.skyBlueBright : Color.gray.opacity(0.15))
+            .foregroundStyle(isSelected ? .white : .primary)
+            .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(leftOut ? "\(label), left out of total" : label)
     }
 
     /// Collapses every month (which also hides the days beneath it) while

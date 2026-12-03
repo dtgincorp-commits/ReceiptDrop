@@ -339,6 +339,11 @@ struct CategoryDetailView: View {
                         Text("\(entries.count)").foregroundStyle(.secondary)
                     }
                 }
+                Toggle("Count in All Total", isOn: Binding(
+                    get: { !categoryStore.isLeftOutOfTotal(category) },
+                    set: { categoryStore.setLeftOutOfTotal(!$0, for: category) }))
+            } footer: {
+                Text("Turn off to keep this category's receipts out of the total shown under All, e.g. a vacation. They still appear in the list and in this category's own total.")
             }
 
             Section {
