@@ -48,6 +48,7 @@ struct ContentView: View {
     @State private var queueCount = 0
     @State private var showBackupReminder = false
     @State private var showConnectAI = false
+    @State private var showCurrencySetup = false
     @State private var caseVariantHealMessage = ""
     @State private var showCaseVariantHealAlert = false
     // @AppStorage against the App Group suite (not the default store) so
@@ -111,7 +112,12 @@ struct ContentView: View {
             LocalReceiptStore.drainSpoolIntoDocuments()
             healCaseVariantFolders()
             showBackupReminder = BackupSettings.isReminderDue()
-            maybeShowAISetup()
+            // Currency first, then AI setup — one sheet at a time.
+            if CurrencySetupState.needsAsking {
+                showCurrencySetup = true
+            } else {
+                maybeShowAISetup()
+            }
             refreshQueueCount()
         }
         // Fires as each queued receipt finishes, so the badge counts down
@@ -140,6 +146,9 @@ struct ContentView: View {
             Button("OK") {}
         } message: {
             Text(caseVariantHealMessage)
+        }
+        .sheet(isPresented: $showCurrencySetup, onDismiss: maybeShowAISetup) {
+            CurrencySetupView { showCurrencySetup = false }
         }
         .sheet(isPresented: $showConnectAI) {
             ConnectAIView { showConnectAI = false }

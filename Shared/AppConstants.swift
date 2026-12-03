@@ -75,6 +75,7 @@ enum AppConstants {
         static let lastExportedCopyDate = "lastExportedCopyDate"
         static let lastExportedCopyFilename = "lastExportedCopyFilename"
         static let backupReminderFrequency = "backupReminderFrequency"
+        static let hasChosenCurrency = "hasChosenCurrency"  // first-run currency question answered; see CurrencySetupState
         static let hasCompletedAISetup = "hasCompletedAISetup"  // guided Connect-AI wizard shown/skipped
         static let appTextSize = "appTextSize"                  // per-app text size override; see AppTextSize
         static let appAppearance = "appAppearance"              // per-app light/dark override; see AppAppearance
