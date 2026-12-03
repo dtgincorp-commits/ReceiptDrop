@@ -242,8 +242,10 @@ Owner: **Neeraj (Admin)**. Draft copy is in `APP_STORE_LISTING.md`.
   currency saved on every receipt, lakh/crore ₹ grouping. 621 tests pass.
   Archive: `~/Library/Developer/Xcode/Archives/2026-12-03/ReceiptDrop 1.0.1 (4).xcarchive`.
   ☑ uploaded 2026-12-03 via `xcodebuild -exportArchive`.
-  Next: ☐ add (4) to DTG Public Beta (Beta App Review) with the What to Test
-  note, ☐ tell testers (Richa: test ₹ receipts in India). Skip (3).
+  ☑ 2026-12-03 added to DTG Internal + DTG Public Beta; status Testing at once
+  (no review wait — 1.0.1 already approved for external testing); 10 invites.
+  Next: ☐ testers update (build 1 expires 2026-12-07), ☐ Richa tests ₹
+  receipts in India. Build (3) left unassigned — let it expire.
   Warning from upload: from April 2027 builds need the iOS 27 SDK (Xcode 27).
   When submitting 1.0.1 to the App
   Store, **choose the build deliberately**: (2) is without these features,
