@@ -572,9 +572,13 @@ struct ReceiptsView: View {
                     .foregroundStyle(.secondary)
             }
             if let leftOutDetail {
-                Label(leftOutDetail, systemImage: "minus.circle")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Label {
+                    Text(leftOutDetail)
+                } icon: {
+                    LeftOutMark()
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             if let hiddenDetail {
                 Label(hiddenDetail, systemImage: "eye.slash")
@@ -1829,7 +1833,7 @@ struct ReceiptsView: View {
         return Button(action: action) {
             HStack(spacing: 4) {
                 if leftOut {
-                    Image(systemName: mode.systemImage)
+                    mode.mark
                         .accessibilityHidden(true)
                 }
                 Text(label)

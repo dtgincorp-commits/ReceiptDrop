@@ -46,6 +46,7 @@
 		2BD92C8F060343A02A106B45 /* ReceiptDetectionEvalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 588D4BE73A224F115F3AEA37 /* ReceiptDetectionEvalView.swift */; };
 		2CAE2204791C62216D81F2DE /* ClaudeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7730A1380B462CC48DB1C5E /* ClaudeService.swift */; };
 		2CF10AD30D4F2AB270732A98 /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B42EC7A973E50C73260408B4 /* PaywallView.swift */; };
+		2E9C0A9647A2F77BB5553DEF /* LeftOutMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 725EC465CE6E60B615EE72DE /* LeftOutMark.swift */; };
 		308E182BEAEFEEB3A2BB9BD7 /* FoundationModelsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 874DB9B5F6B131E4EF1B14AB /* FoundationModelsService.swift */; };
 		31E47729BD1490BD30CC4104 /* LiveTextScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B105A03343BABE54825F3461 /* LiveTextScannerView.swift */; };
 		33B67E5A8F3C95456C1D3091 /* BillPhotoViewerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86442B7A67FF10D3BC18F73F /* BillPhotoViewerView.swift */; };
@@ -316,6 +317,7 @@
 		6DC3B3B3CEBAE06684EBA233 /* ReceiptStatusQuery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptStatusQuery.swift; sourceTree = "<group>"; };
 		6EE145F3A4C712818F908A82 /* ReceiptCropService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptCropService.swift; sourceTree = "<group>"; };
 		724ABF3CA2B6A25CAF5DC20B /* SubscriptionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionService.swift; sourceTree = "<group>"; };
+		725EC465CE6E60B615EE72DE /* LeftOutMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeftOutMark.swift; sourceTree = "<group>"; };
 		737BBE946A35D758DC20C445 /* ReceiptFileHashTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptFileHashTests.swift; sourceTree = "<group>"; };
 		737E62C5D979E667C685E517 /* ReceiptCountryProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptCountryProfile.swift; sourceTree = "<group>"; };
 		7388B59DE9B18D379CB272D2 /* DuplicateDetectionIdenticalFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicateDetectionIdenticalFileTests.swift; sourceTree = "<group>"; };
@@ -583,6 +585,7 @@
 				7AAF611BCD065DB646501E61 /* ExtractionEvalView.swift */,
 				3126EACE7989CA12C3083A98 /* Info.plist */,
 				5CFF6F9F94C524551A1A7102 /* InsightsView.swift */,
+				725EC465CE6E60B615EE72DE /* LeftOutMark.swift */,
 				B105A03343BABE54825F3461 /* LiveTextScannerView.swift */,
 				3060A402836A5B3ACDF67F65 /* LookAgainService.swift */,
 				ADB2D43E79FF65B594A09DF8 /* LookAgainSheet.swift */,
@@ -859,6 +862,7 @@
 				F3BF161A4231487C54B8DB46 /* InsightsView.swift in Sources */,
 				989C15E2F6780A8C9541AE6B /* KeychainHelper.swift in Sources */,
 				C48B4006BCF5A0C7AEFC89E3 /* LastUsedCategoryStore.swift in Sources */,
+				2E9C0A9647A2F77BB5553DEF /* LeftOutMark.swift in Sources */,
 				31E47729BD1490BD30CC4104 /* LiveTextScannerView.swift in Sources */,
 				379E0098262BB5CF0E978D5D /* LocalReceiptStore.swift in Sources */,
 				25A18B4A2E4A65A361DF1DA1 /* LookAgainService.swift in Sources */,

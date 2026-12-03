@@ -37,7 +37,7 @@ struct TotalCategoriesSheet: View {
             set: { categoryStore.setAllViewMode($0, for: category) })
         ) {
             ForEach(CategoryStore.AllViewMode.allCases) { option in
-                Label(option.title, systemImage: option.systemImage).tag(option)
+                Label { Text(option.title) } icon: { option.image }.tag(option)
             }
         } label: {
             Text(category)
