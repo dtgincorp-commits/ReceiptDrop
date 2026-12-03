@@ -95,6 +95,7 @@ struct ReceiptsView: View {
     @State private var pendingRescan = false
     /// nil shows every category; otherwise the tree only shows this one.
     @State private var filterCategory: String?
+    @State private var showTotalCategories = false
     @State private var searchText = ""
     /// Set only after a natural-language search (Return/submit) succeeds in
     /// understanding something — nil means "show the plain instant search
@@ -542,6 +543,12 @@ struct ReceiptsView: View {
                 Text("· \(totalledEntries.count) receipt\(totalledEntries.count == 1 ? "" : "s")")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Spacer()
+                if filterCategory == nil, categoryStore.categories.count > 1 {
+                    Button("Edit Total") { showTotalCategories = true }
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.borderless)
+                }
             }
             if let detail = Self.summaryDetail(summary) {
                 Text(detail)
@@ -1514,6 +1521,9 @@ struct ReceiptsView: View {
                 // finished reading.
                 .interactiveDismissDisabled(true)
         }
+        .sheet(isPresented: $showTotalCategories) {
+            TotalCategoriesSheet(categoryStore: categoryStore)
+        }
         .sheet(item: $lookAgainEntry) { entry in
             LookAgainSheet(
                 entry: entry,
@@ -1777,21 +1787,6 @@ struct ReceiptsView: View {
                                    leftOut: categoryStore.isLeftOutOfTotal(category)) {
                             filterCategory = (filterCategory == category) ? nil : category
                         }
-                        .contextMenu {
-                            if categoryStore.isLeftOutOfTotal(category) {
-                                Button {
-                                    categoryStore.setLeftOutOfTotal(false, for: category)
-                                } label: {
-                                    Label("Include in Total", systemImage: "plus.circle")
-                                }
-                            } else {
-                                Button {
-                                    categoryStore.setLeftOutOfTotal(true, for: category)
-                                } label: {
-                                    Label("Leave Out of Total", systemImage: "minus.circle")
-                                }
-                            }
-                        }
                         .id(String?.some(category))
                     }
                 }
@@ -1822,6 +1817,8 @@ struct ReceiptsView: View {
             .background(isSelected ? Theme.skyBlueBright : Color.gray.opacity(0.15))
             .foregroundStyle(isSelected ? .white : .primary)
             .clipShape(Capsule())
+            // Left out of the total: dimmed, so it reads as switched off.
+            .opacity(leftOut && !isSelected ? 0.45 : 1)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(leftOut ? "\(label), left out of total" : label)
