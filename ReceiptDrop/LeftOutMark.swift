@@ -32,6 +32,15 @@ struct LeftOutMark: View {
 }
 
 extension CategoryStore.AllViewMode {
+    /// For tight rows; the menu itself uses `title`.
+    var shortTitle: String {
+        switch self {
+        case .showAndCount: return "Count"
+        case .showOnly: return "Don't Count"
+        case .hide: return "Hidden"
+        }
+    }
+
     /// The mark for this setting, for menus and pickers.
     @MainActor var image: Image {
         self == .showOnly ? Image(uiImage: LeftOutMark.templateImage) : Image(systemName: systemImage)

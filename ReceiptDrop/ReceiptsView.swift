@@ -547,6 +547,19 @@ struct ReceiptsView: View {
         return joined.prefix(1).uppercased() + joined.dropFirst()
     }
 
+    private func headerNote<Icon: View>(_ text: String, @ViewBuilder icon: () -> Icon) -> some View {
+        HStack(alignment: .center, spacing: 5) {
+            icon()
+                .frame(width: noteIconWidth)
+                .accessibilityHidden(true)
+            Text(text)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+
+    @ScaledMetric(relativeTo: .caption) private var noteIconWidth: CGFloat = 18
+
     @ViewBuilder
     private var summaryHeader: some View {
         let summary = summaryTotal
@@ -571,19 +584,14 @@ struct ReceiptsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            // Icon and text side by side with a small gap (a Label's
+            // built-in spacing left a wide hole); icons share one width so
+            // both lines' text starts at the same place.
             if let leftOutDetail {
-                Label {
-                    Text(leftOutDetail)
-                } icon: {
-                    LeftOutMark()
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                headerNote(leftOutDetail) { LeftOutMark() }
             }
             if let hiddenDetail {
-                Label(hiddenDetail, systemImage: "eye.slash")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                headerNote(hiddenDetail) { Image(systemName: "eye.slash").imageScale(.small) }
             }
         }
         .padding(.horizontal, 16)

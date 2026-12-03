@@ -19,6 +19,7 @@ struct TotalCategoriesSheet: View {
                     Text("Show, Don't Count lists the receipts but leaves them out of the total. Hide leaves them out of both. Tapping a category's pill still shows all its receipts and its own total.")
                 }
             }
+            .environment(\.defaultMinListRowHeight, 38)
             .navigationTitle("Under All")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -30,19 +31,43 @@ struct TotalCategoriesSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    /// Name on the left, the choice on the right as a small menu — a
+    /// menu-style Picker ignored the smaller font, so at large text sizes
+    /// the choice wrapped under longer names (HEATHERWOOD).
     private func row(_ category: String) -> some View {
         let mode = categoryStore.allViewMode(for: category)
-        return Picker(selection: Binding(
-            get: { mode },
-            set: { categoryStore.setAllViewMode($0, for: category) })
-        ) {
-            ForEach(CategoryStore.AllViewMode.allCases) { option in
-                Label { Text(option.title) } icon: { option.image }.tag(option)
-            }
-        } label: {
+        return HStack(spacing: 8) {
             Text(category)
+                .font(.subheadline)
                 .foregroundStyle(mode == .showAndCount ? .primary : .secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Spacer(minLength: 4)
+            Menu {
+                Picker(selection: Binding(
+                    get: { mode },
+                    set: { categoryStore.setAllViewMode($0, for: category) })
+                ) {
+                    ForEach(CategoryStore.AllViewMode.allCases) { option in
+                        Label { Text(option.title) } icon: { option.image }.tag(option)
+                    }
+                } label: {
+                    EmptyView()
+                }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 4) {
+                    mode.mark
+                    Text(mode.shortTitle)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .imageScale(.small)
+                }
+                .font(.footnote.weight(.medium))
+                .lineLimit(1)
+                .fixedSize()
+            }
+            .accessibilityLabel("\(category): \(mode.title)")
         }
-        .pickerStyle(.menu)
+        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 14))
     }
 }
