@@ -685,4 +685,183 @@ GRAND
 THANK YOU  VISIT AGAIN !
 FSSA1..11515044000917
 """
+
+    // Patanjali, T-3 IGI Airport, 1 Dec 2026: TOTAL ₹415, paid with ₹500 cash, ₹85 returned.
+
+    static let patanjaliFlat = """
+Patanjali
+T-3
+Int. Dep.
+TNS-24B, TNT. lep, T-3 IGI Airport, New Del
+hi-110037
+FSSAI: 10023804000017
+PH.ND: 7428279027
+TIME: 02:23 AM
+BILL: U/2627/211811
+DATE: 01-Dec-2026
+BILL TYP
+E:Retail
+CASHIER: BIPIN KUMAR SINGH
+TAX INVOICE
+Item
+HSN CODE
+RATE
+Tax%
+Qty
+Total
+STEB BAG
+48194000
+DIVYA DANT K
+30049011
+25.00
+18,0
+130.00
+5,0
+1,000
+25.00
+1,000
+130.00
+SALNDARYA FA
+34013090
+105.00
+18.0
+1.000
+105.00
+HING GOLI 1
+30049011
+84.00
+5.0
+1,000
+84.00
+MINT TULSI B
+34011941
+71.00
+5.0
+1.000
+71.00
+TOTAL
+ITEM(S)/QTY : 5/5.000
+(TOTAL INCL. OF ALL GST TAX)
+********************•
+TAX%
+TAXABLE CGST
+5.00
+271.43
+18.00
+110.17
+6.79
+9,92
+Total
+381.60
+16.70
+*******************
+TENDERED
+Cash
+415.00
+*******
+SGST TAX AMI
+6.79
+13.57
+9.92
+19.83
+16.70
+33.40
+************
+500.00
+500.00
+RETURN
+85.00
+Welcome To Patanjali Store...
+Thanks Visit
+Again...
+"""
+
+    static let patanjaliRows = """
+Patanjali
+Int. Dep.
+T-3
+TNS-24B, TNT. lep, T-3 IGI Airport, New Del
+hi-110037
+FSSAI: 10023804000017
+PH.ND: 7428279027
+TIME:02:23 AM
+DATE:01-Dec-2026
+BILL:U/2627/211811  BILL TYP
+E:Retail
+CASHIER:BIPIN KUMAR SINGH
+TAX INOICE
+Item  RATE  Qty  Total
+HSN CODE
+Tаx%
+STEB BAG  25.00  1,000  25.00
+48194000  18,0
+DIVYA DANT K  130.00  1,000  130.00
+30049011  5,0
+SALNDARYA FA  105.00  1.000  105.00
+34013090  18.0
+HING GOLI 1  84.00  1,000  84.00
+30049011  5.0
+MINT TULSI B  71.00  1.000  71.00
+34011941  5.0
+TOTAL  415.00
+ITEM(S)/QTY : 5/5.000
+(TOTAL INCL. OF ALL GST TAX)
+***********************  *******
+TAX%  TAXABLE CGST  SGST TAX AMI
+5.00  271.43  6.79  6.79  13.57
+18.00  110.17  9,92  9.92  19.83
+Total  381.60  16.70  16.70  33.40
+*******************  [************
+TENDERED  500.00
+Cash  500.00
+RETURN  85.00
+Welcome To Patanjali Store...
+Thanks Visit
+Again...
+"""
+
+    // ASI ticket, Daulatabad Fort, 27 Nov 2026: "Total::- Rs. 25", no ₹ and no GST.
+
+    static let asiTicketFlat = """
+chl
+Archaeological Survey Of India
+DAULATABAD FORT
+Ticket Valid Date:- 2026-11-27
+Showing address proof is mandatory at the entry
+Indian | Adult
+ASI ENTRY FEE :Rs. 20/- Museum :Rs. 0/-
+AC : Rs. 5/-
+Total::- Rs. 25
+DAUDCDA32026112700786
+Ticket is valid for one person for one time use
+only
+Entry to monument will close 30 minutes
+before sunset
+Powered by
+Dekho Apna Dest
+Canara Bank
+payu
+innovations
+"""
+
+    static let asiTicketRows = """
+chl
+Archaeological Survey Of India
+DAULATABAD FORT
+Ticket Valid Date :- 2026-11-27
+Showing address proof is mandatory at the entry
+Indian | Adult
+ASI ENTRY FEE :Rs. 20/-Museum :Rs. 0/-
+AC :Rs. 5/-
+Total::- Rs. 25
+DAUDCDA32026112700786
+Ticket is valid for one person for one time use
+only
+Entry to monument will close 30 minutes
+before sunset
+Powered by
+Dekho Apna Dush  Фori đа
+Canara Bank
+payu  innovationa
+"""
 }

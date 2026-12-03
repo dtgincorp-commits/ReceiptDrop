@@ -22,7 +22,7 @@ import Foundation
 ///   Club: Bill Total 4,433, paid 5,120); "Total Amount" beside "You have
 ///   Saved" is the MRP before a discount; "Cash", "Customer Paid" and
 ///   "Tendered" are the money handed over (Kalyan Silks: cash 12,000,
-///   refund 59, paid 11,941).
+///   refund 59, paid 11,941; Patanjali: tendered 500, return 85, paid 415).
 /// - Totals are often whole rupees after a "Round Off" line ("PAY: 3182",
 ///   "₹1145") — no decimals, which the general amount reader ignores
 ///   because on a US receipt a bare number is usually a bill or table number.
@@ -65,7 +65,7 @@ struct ReceiptCountryProfile: Equatable {
         currency: "INR",
         payableLabels: ["net payable", "payable amt", "payable amount", "amount payable", "total payable",
                         "grand total", "grand tot", "total invoice value", "invoice value", "amount to pay"],
-        deductionLabels: ["refund", "change", "saved", "discount", "disc."],
+        deductionLabels: ["refund", "change", "return", "saved", "discount", "disc."],
         taxLabels: ["cgst", "sgst", "igst", "utgst", "cess", "service charge", "s.charge", "s charge"],
         taxTotalLabels: ["total tax", "total gst", "tot tax", "tax amt"],
         baseLabels: ["sub total", "subtotal", "bill total", "taxable amt", "taxable value"],
@@ -79,7 +79,8 @@ struct ReceiptCountryProfile: Equatable {
         Payable Amt, Net Payable, PAY, Grand Total, GRAND TOT or Total Invoice Value, and is often a whole \
         number after a Round Off line. Bill Total and Sub Total are before GST and service charge; Total \
         Amount next to You have Saved is the price before a discount; Cash, Customer Paid and Tendered are \
-        the money handed over — none of these is the amount paid. GST is split into CGST and SGST (or IGST); \
+        the money handed over, and Return, Refund or Change is what came back — none of these is the amount \
+        paid (Tendered 500, Return 85 means 415 was paid). GST is split into CGST and SGST (or IGST); \
         the amount paid includes them. Dates are written day first: 27/11/26 is 27 November 2026. \
         On-device OCR often reads ₹ as 7 or 2 in front of a number.
         """)

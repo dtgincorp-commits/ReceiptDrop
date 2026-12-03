@@ -12,7 +12,8 @@ final class ReceiptCountryProfileTests: XCTestCase {
     }
 
     func testIndianReceiptsAreRecognisedFromTheirOwnText() {
-        for text in [F.kailasFlat, F.bombayClubFlat, F.anardanaFlat, F.silkBazaarFlat, F.apolloFlat, F.kalyanFlat] {
+        for text in [F.kailasFlat, F.bombayClubFlat, F.anardanaFlat, F.silkBazaarFlat, F.apolloFlat, F.kalyanFlat,
+                     F.patanjaliFlat] {
             XCTAssertEqual(ReceiptCountryProfile.detect(in: text)?.country, "IN")
         }
         XCTAssertNil(ReceiptCountryProfile.detect(in: "SAFEWAY\nSubtotal 12.00\nTax 1.00\nTotal $13.00"))
@@ -56,6 +57,25 @@ final class ReceiptCountryProfileTests: XCTestCase {
     /// either: that's the MRP, and ₹629 was saved.
     func testKalyanCashLessRefundAndMRPLessSaved() {
         XCTAssertEqual(paid(F.kalyanRows, F.kalyanFlat, model: 12000), 11941)
+    }
+
+    /// Saved as ₹500 — the cash tendered. TOTAL ₹415 (taxable 381.60 + GST
+    /// 33.40), ₹85 returned; flat OCR put "415.00" beside "Cash".
+    func testPatanjaliTenderedLessReturn() {
+        XCTAssertEqual(paid(F.patanjaliRows, F.patanjaliFlat, model: 500), 415)
+        let scanned = scan("500", vendor: "Patanjali", flat: F.patanjaliFlat, rows: F.patanjaliRows)
+        XCTAssertEqual(scanned.amount, "415.00")
+        XCTAssertFalse(scanned.reviewReason.contains("Amount"), scanned.reviewReason)
+        XCTAssertEqual(Double(scan("415", flat: F.patanjaliFlat, rows: F.patanjaliRows).amount), 415)
+    }
+
+    /// ASI monument ticket: "Total::- Rs. 25" — Rs. instead of ₹, whole
+    /// rupees, no GST. The entry fee (20) is not the total.
+    func testASITicketWholeRupeeTotal() {
+        XCTAssertEqual(ReceiptCountryProfile.detect(in: F.asiTicketFlat)?.country, "IN")
+        XCTAssertEqual(paid(F.asiTicketRows, F.asiTicketFlat, model: 20), 25)
+        XCTAssertEqual(scan("20", flat: F.asiTicketFlat, rows: F.asiTicketRows).amount, "25.00")
+        XCTAssertEqual(scan("", flat: F.asiTicketFlat, rows: F.asiTicketRows).amount, "25.00")
     }
 
     func testFiguresIncludeWholeRupeesAndSkipRatesAndDates() {
