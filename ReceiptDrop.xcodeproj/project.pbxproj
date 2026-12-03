@@ -36,6 +36,7 @@
 		222AB11BDCCC95A76EEE9A7A /* BillModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE72A7EE2EB472CB550F4F88 /* BillModels.swift */; };
 		22D8A781125DF11A585649F7 /* BillItemizationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F671CC05560D0329CB8D2F /* BillItemizationService.swift */; };
 		234B3E0308EE62670D9A0D44 /* ReceiptFingerprintBackfillService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0365816C354018B25444F75 /* ReceiptFingerprintBackfillService.swift */; };
+		2574E87B2FDCCEE5D0932F20 /* DismissedDuplicatesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B26250C90D24ECF9BFAC4DE /* DismissedDuplicatesView.swift */; };
 		25A18B4A2E4A65A361DF1DA1 /* LookAgainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3060A402836A5B3ACDF67F65 /* LookAgainService.swift */; };
 		264DFAA6B9F7093E17F0C285 /* ReceiptHashBackfillService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3764C1A5A44BD4C06230FE /* ReceiptHashBackfillService.swift */; };
 		2758563DD364D2869806A2C4 /* TorchPreferenceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BF53CB390C89FC9984BDC13 /* TorchPreferenceStore.swift */; };
@@ -250,6 +251,7 @@
 		07BDF38B71C73D066236EEB8 /* AdaptiveCategoryPickerStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveCategoryPickerStyle.swift; sourceTree = "<group>"; };
 		096738F483C15B82B353EC44 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		0A55D50C3536ADE478C6FBA4 /* HeldSubmissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeldSubmissionTests.swift; sourceTree = "<group>"; };
+		0B26250C90D24ECF9BFAC4DE /* DismissedDuplicatesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DismissedDuplicatesView.swift; sourceTree = "<group>"; };
 		0BF53CB390C89FC9984BDC13 /* TorchPreferenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TorchPreferenceStore.swift; sourceTree = "<group>"; };
 		0C3764C1A5A44BD4C06230FE /* ReceiptHashBackfillService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptHashBackfillService.swift; sourceTree = "<group>"; };
 		0D8C1B2CC52448F9E1515329 /* AzureDocumentIntelligenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AzureDocumentIntelligenceService.swift; sourceTree = "<group>"; };
@@ -575,6 +577,7 @@
 				3B5E0049BD90BDFDE54268AE /* ConnectAIView.swift */,
 				6CEFB96E5673FBC20796DFAE /* ContentView.swift */,
 				87A1A595F6C6C641F881B677 /* CurrencyConversionService.swift */,
+				0B26250C90D24ECF9BFAC4DE /* DismissedDuplicatesView.swift */,
 				EE82950D18F3776A7AFFCC5B /* DuplicateReviewView.swift */,
 				2487A2052B551FC00FDF8D17 /* EditReceiptView.swift */,
 				7AAF611BCD065DB646501E61 /* ExtractionEvalView.swift */,
@@ -844,6 +847,7 @@
 				C4F8FCDA1B735A3B5E8B03A7 /* ContentView.swift in Sources */,
 				BFA6920A2B85B9F9ABBBA43E /* CurrencyConfirmSheet.swift in Sources */,
 				8C7AB2944C134DCC64A5C2C0 /* CurrencyConversionService.swift in Sources */,
+				2574E87B2FDCCEE5D0932F20 /* DismissedDuplicatesView.swift in Sources */,
 				12E106F5E07CA03FD1D96A9D /* DuplicateDetectionService.swift in Sources */,
 				B1A7EBA870C0366E61928410 /* DuplicateReviewView.swift in Sources */,
 				986877CE36E68C3BF767AAD1 /* EditReceiptView.swift in Sources */,

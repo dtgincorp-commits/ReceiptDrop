@@ -94,3 +94,25 @@ final class ReceiptFingerprintTests: XCTestCase {
         XCTAssertEqual(a.withCategory("Other").printFingerprint, a.printFingerprint)
     }
 }
+
+/// "Not a Duplicate" can be undone.
+final class DismissedDuplicateTests: XCTestCase {
+    func testAHiddenPairCanBeShownAgain() {
+        let a = HistoryEntry(category: "T", vendor: "SilkBazaar", workDate: "2026-11-27", amount: "4500",
+                             receiptLink: "a.jpg", timestamp: Date())
+        let b = HistoryEntry(category: "T", vendor: "SilkBazaar", workDate: "2026-11-27", amount: "4500",
+                             receiptLink: "b.jpg", timestamp: Date())
+        let group = try! XCTUnwrap(DuplicateDetectionService.findGroups(in: [a, b]).first)
+        let key = DuplicateDetectionService.dismissalKey(for: group)
+        defer { DuplicateDetectionService.unmarkNotDuplicate(key: key) }
+
+        DuplicateDetectionService.markNotDuplicate(group)
+        XCTAssertEqual(DuplicateDetectionService.dismissedGroups(in: [a, b]).map(\.key), [key])
+        // Only one receipt left: nothing to bring back, so it isn't listed.
+        XCTAssertTrue(DuplicateDetectionService.dismissedGroups(in: [a]).isEmpty)
+
+        DuplicateDetectionService.unmarkNotDuplicate(key: key)
+        XCTAssertFalse(DuplicateDetectionService.dismissedGroupKeys.contains(key))
+        XCTAssertTrue(DuplicateDetectionService.dismissedGroups(in: [a, b]).isEmpty)
+    }
+}

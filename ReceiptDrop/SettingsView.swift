@@ -239,6 +239,13 @@ struct SettingsView: View {
                     } label: {
                         Label("Recently Deleted", systemImage: "trash")
                     }
+                    // Reachable even when no duplicates are flagged (the
+                    // Receipts screen's duplicates chip only shows then).
+                    NavigationLink {
+                        DismissedDuplicatesView()
+                    } label: {
+                        Label("Marked Not a Duplicate", systemImage: "eye.slash")
+                    }
                 }
 
                 #if DEBUG

@@ -523,6 +523,26 @@ enum DuplicateDetectionService {
         defaults.set(Array(keys).sorted(), forKey: AppConstants.DefaultsKeys.dismissedDuplicateGroups)
     }
 
+    /// Undoes `markNotDuplicate` — for a mistaken tap. The pair is listed
+    /// again the next time duplicates are checked.
+    static func unmarkNotDuplicate(key: String) {
+        var keys = dismissedGroupKeys
+        keys.remove(key)
+        defaults.set(Array(keys).sorted(), forKey: AppConstants.DefaultsKeys.dismissedDuplicateGroups)
+    }
+
+    /// The receipts behind each "Not a Duplicate" decision, newest first,
+    /// for the list that can undo one. Decisions whose receipts were since
+    /// deleted (fewer than two left) aren't shown — nothing to bring back.
+    static func dismissedGroups(in entries: [HistoryEntry]) -> [(key: String, entries: [HistoryEntry])] {
+        let byID = Dictionary(entries.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
+        return dismissedGroupKeys.compactMap { key -> (key: String, entries: [HistoryEntry])? in
+            let found = key.split(separator: "|").compactMap { byID[String($0)] }
+            return found.count >= 2 ? (key, found) : nil
+        }
+        .sorted { ($0.entries.map(\.timestamp).max() ?? .distantPast) > ($1.entries.map(\.timestamp).max() ?? .distantPast) }
+    }
+
     /// Groups/compares amounts by numeric value, not raw text — "245.60"
     /// and "245.6" are the same amount, but different extraction passes
     /// (or a manual edit) don't always agree on trailing-zero formatting.

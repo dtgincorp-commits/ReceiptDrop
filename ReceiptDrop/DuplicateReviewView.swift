@@ -32,9 +32,13 @@ struct DuplicateReviewView: View {
     /// preview sheet has finished dismissing — see the `onDismiss` below.
     @State private var pendingEditEntry: HistoryEntry?
 
+    /// How many pairs are hidden by "Not a Duplicate" — the way back to
+    /// them (`DismissedDuplicatesView`) is offered whenever there are any.
+    @State private var hiddenCount = 0
+
     var body: some View {
         Group {
-            if groups.isEmpty {
+            if groups.isEmpty && hiddenCount == 0 {
                 ContentUnavailableCompatView(
                     title: "No Duplicates Left",
                     message: "Every suspected duplicate on this screen has been resolved.")
@@ -75,9 +79,23 @@ struct DuplicateReviewView: View {
                             }
                         }
                     }
+                    if hiddenCount > 0 {
+                        Section {
+                            NavigationLink {
+                                DismissedDuplicatesView()
+                            } label: {
+                                Label("\(hiddenCount) pair\(hiddenCount == 1 ? "" : "s") marked Not a Duplicate",
+                                      systemImage: "eye.slash")
+                            }
+                        } footer: {
+                            Text("Tapped Not a Duplicate by mistake? Show the pair again from here.")
+                        }
+                    }
                 }
             }
         }
+        .onAppear(perform: countHidden)
+        .onReceive(NotificationCenter.default.publisher(for: .receiptDropDidUpdateHistory)) { _ in countHidden() }
         .navigationTitle("Possible Duplicates")
         .navigationBarTitleDisplayMode(.inline)
         // `onDismiss`, not a direct `editingEntry = entry` from the tap — do
@@ -211,6 +229,10 @@ struct DuplicateReviewView: View {
     /// Remembers the decision (see `DuplicateDetectionService.markNotDuplicate`),
     /// drops the card, and — like `delete(_:)` — tells the Receipts screen to
     /// recount its duplicates chip.
+    private func countHidden() {
+        hiddenCount = DuplicateDetectionService.dismissedGroups(in: SubmissionStore.loadHistory()).count
+    }
+
     private func markNotDuplicate(_ group: DuplicateDetectionService.Group) {
         DuplicateDetectionService.markNotDuplicate(group)
         groups.removeAll { $0.id == group.id }
