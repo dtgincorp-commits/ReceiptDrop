@@ -19,8 +19,16 @@ enum ReceiptFingerprintBackfillService {
         guard !isRunning else { return }
         isRunning = true
         Task.detached(priority: .utility) {
-            await backfill()
-            await MainActor.run { isRunning = false }
+            let read = await backfill()
+            await MainActor.run {
+                isRunning = false
+                // The duplicate check runs when the Receipts list loads; tell
+                // it there's something new to compare, or the pairs only
+                // appear the next time the list happens to reload.
+                if read > 0 {
+                    NotificationCenter.default.post(name: .receiptDropDidUpdateHistory, object: nil)
+                }
+            }
         }
     }
 
