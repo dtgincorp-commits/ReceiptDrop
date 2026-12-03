@@ -1974,6 +1974,14 @@ struct HistoryEntry: Codable, Identifiable {
     /// `SubmissionPipeline`'s submit-time check can see it.
     var fileHash: String = ""
 
+    /// What's printed on the receipt, for spotting the same paper saved
+    /// twice with different readings — see `ReceiptFingerprint`. Read in
+    /// the background from the photo; `printFingerprintSource` is the
+    /// filename it was read from, so a replaced photo is read again.
+    var printFingerprint: [String] = []
+    var printFingerprintSource: String = ""
+    var hasCurrentFingerprint: Bool { !printFingerprintSource.isEmpty && printFingerprintSource == receiptLink }
+
     /// False when no amount was ever entered — distinct from an entered
     /// "0", which is a real value (a free or fully refunded purchase). An
     /// empty amount is deliberately never stored as 0: that would read as
@@ -2052,6 +2060,8 @@ struct HistoryEntry: Codable, Identifiable {
         copy.extraFiles = extraFiles
         copy.vendorType = vendorType
         copy.fileHash = fileHash
+        copy.printFingerprint = printFingerprint
+        copy.printFingerprintSource = printFingerprintSource
         return copy
     }
 
@@ -2083,6 +2093,7 @@ struct HistoryEntry: Codable, Identifiable {
         case id, category, vendor, workDate, amount, receiptLink, timestamp
         case verificationStatus, reviewReason, extraFiles, vendorType, fileHash, note, currencyCode
         case currencyGuessed, convertedAmount, convertedCode, convertedIsActual, exchangeRate, rateDate
+        case printFingerprint, printFingerprintSource
     }
 
     init(from decoder: Decoder) throws {
@@ -2107,6 +2118,8 @@ struct HistoryEntry: Codable, Identifiable {
         convertedIsActual = try container.decodeIfPresent(Bool.self, forKey: .convertedIsActual) ?? false
         exchangeRate = try container.decodeIfPresent(String.self, forKey: .exchangeRate) ?? ""
         rateDate = try container.decodeIfPresent(String.self, forKey: .rateDate) ?? ""
+        printFingerprint = try container.decodeIfPresent([String].self, forKey: .printFingerprint) ?? []
+        printFingerprintSource = try container.decodeIfPresent(String.self, forKey: .printFingerprintSource) ?? ""
     }
 }
 

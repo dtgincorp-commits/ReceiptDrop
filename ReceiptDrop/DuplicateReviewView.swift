@@ -130,7 +130,7 @@ struct DuplicateReviewView: View {
     /// comment at the call site for how identicalFile is still visually
     /// distinguished as the stronger of the two.
     private func headerColor(for confidence: DuplicateDetectionService.Pair.Confidence) -> Color {
-        confidence == .likely || confidence == .identicalFile ? .red : .orange
+        confidence == .likely || confidence == .identicalFile || confidence == .samePrintedReceipt ? .red : .orange
     }
 
     @ViewBuilder

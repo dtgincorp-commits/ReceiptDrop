@@ -77,6 +77,26 @@ enum SubmissionStore {
         encode(items, key: AppConstants.DefaultsKeys.history)
     }
 
+    /// Sets only the printed-content fingerprint on each entry, on the
+    /// history as it is NOW — the fingerprint sweep reads photos for a
+    /// while, and writing back whole entries it loaded earlier would undo
+    /// an edit made in the meantime. Skipped when the photo was replaced
+    /// since it was read.
+    @discardableResult
+    static func setPrintFingerprints(_ fingerprints: [UUID: (tokens: [String], source: String)]) -> Int {
+        guard !fingerprints.isEmpty else { return 0 }
+        var items = loadHistory()
+        var count = 0
+        for index in items.indices {
+            guard let read = fingerprints[items[index].id], items[index].receiptLink == read.source else { continue }
+            items[index].printFingerprint = read.tokens
+            items[index].printFingerprintSource = read.source
+            count += 1
+        }
+        if count > 0 { encode(items, key: AppConstants.DefaultsKeys.history) }
+        return count
+    }
+
     /// Replaces multiple entries at once (matched by id), re-encoding the
     /// whole history array only once regardless of how many changed — used
     /// by the vendor-type backfill, which may touch many entries in one run;

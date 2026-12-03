@@ -96,6 +96,9 @@ struct ReceiptDropApp: App {
                 // hashed, which is the normal case on every launch after the
                 // first.
                 ReceiptHashBackfillService.runOnForeground()
+                // Reads new or replaced photos for the "same paper saved
+                // twice" duplicate check; on device, receipt fields untouched.
+                ReceiptFingerprintBackfillService.runOnForeground()
                 // Foreign-currency receipts saved while offline, or by the
                 // share extension (which doesn't fetch rates), get their
                 // home-currency amount for totals. No requests when there's

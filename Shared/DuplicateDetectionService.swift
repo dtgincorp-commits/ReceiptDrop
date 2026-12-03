@@ -90,6 +90,11 @@ enum DuplicateDetectionService {
             case possibleDifferentDate = "Possible Duplicate — Check the Date"
             case possibleDifferentDateAndAmount = "Possible Duplicate — Check the Date and Amount"
             case possibleTipAdded = "Possible Duplicate — One May Include Tip"
+            /// Signal 3: the printed content matches (see `ReceiptFingerprint`)
+            /// though the readings differ — with a printed time in common…
+            case samePrintedReceipt = "Likely Duplicate — Same Printed Receipt"
+            /// …or without one to confirm it.
+            case similarPrintedReceipt = "Possible Duplicate — Same Printed Details"
         }
     }
 
@@ -392,6 +397,25 @@ enum DuplicateDetectionService {
             }
         }
 
+        // Signal 3: the same paper saved twice and read differently — the
+        // vendor, amount AND date can all disagree (Bombay Club as "Bombay
+        // club ₹5,120" and "EGGS KEJRIWAL ₹4,433"; SilkBazaar dated 2026
+        // and 1986). Compares what's printed instead: see
+        // `ReceiptFingerprint`. Only ADDS pairs no other signal found; it
+        // never removes or relabels one, and entries without a fingerprint
+        // (manual entries, photos not yet read) are simply not compared.
+        let alreadyPaired = Set(pairs.map { unorderedKey($0.first.id, $0.second.id) })
+        let printed = entries.filter { $0.hasCurrentFingerprint && !$0.printFingerprint.isEmpty }
+        for i in printed.indices {
+            for j in (i + 1)..<printed.count {
+                let a = printed[i], b = printed[j]
+                guard !alreadyPaired.contains(unorderedKey(a.id, b.id)),
+                      let match = ReceiptFingerprint.match(a.printFingerprint, b.printFingerprint) else { continue }
+                pairs.append(Pair(id: "\(a.id)-\(b.id)", first: a, second: b,
+                                  confidence: match == .sameReceipt ? .samePrintedReceipt : .similarPrintedReceipt))
+            }
+        }
+
         // Stable sort keeps identicalFile above likely above everything else,
         // without otherwise reordering — Array.sorted is a stable sort in
         // Swift. Rank-based rather than the old two-way boolean comparison
@@ -407,7 +431,7 @@ enum DuplicateDetectionService {
     private static func confidenceRank(_ confidence: Pair.Confidence) -> Int {
         switch confidence {
         case .identicalFile: return 2
-        case .likely: return 1
+        case .likely, .samePrintedReceipt: return 1
         default: return 0
         }
     }

@@ -864,4 +864,233 @@ Dekho Apna Dush  Фori đа
 Canara Bank
 payu  innovationa
 """
+
+    // The same paper photographed twice (duplicate check): Bombay Club bill 6612, SilkBazaar receipt 11925.
+
+    static let bombayClubPhotoA = """
+36, 2nd Floor, Dhanmill Compound-o
+Chhatarpur, New Delhi- 110074
+Contact Us : +918527785684
+GSTIN : 07AQHPB7955J2ZI
+FSSAI No: 13320009000169
+INVOICE
+Table No
+B111 No
+Bill Date
+Cashier
+: B7
+: 6612
+: 18-11-2026
+: cashier
+Cover : 1
+Time : 04:16 PM
+No of Items : 11
+DESCRIPTION
+QTY
+RATE
+AMOUNT
+EGGS KEJRIWAL
+SWEET POTATO CHAAT
+KEEMA PAV
+BOMBAY RASTA
+APPAM
+SPICY GARLIC APPAM
+SALLI BOTI
+GREEN CHILLI BANTA
+NAGPUR HOT CHOCOLATE
+WATER
+OAT MILK
+1
+485.00
+499.00
+649.00
+599.00
+175.00
+199.00
+799.00
+399.00
+399.00
+80.00
+150.00
+485.00
+499.00
+649.00
+599.00
+175,00
+199.00
+799.00
+399,00
+399.00
+80.00
+150.00
+Net Qty : 11.000
+Bill Total : 4433.00
+Tax
+CGST@2.5 :
+S. CHARGE@10 :
+SGST@2.5 :
+TaxableAmt
+4,433.00
+4,433.00
+4,433.00
+TaxAmt
+121.91
+443.30
+121.91
+Total Tax:
+Round Off:
+687.12
+-0,12
+Payable Amt
+:
+5120.00
+"""
+
+    static let bombayClubPhotoB = """
+36, 2nd Floor, Dhanmill Compound-0
+Chhatarpur, New Delhi- 110074
+Contact Us : +918527785684
+GSTIN : 07AQHPB7955J2ZI
+FSSAI No: 13320009000169
+INVOICE
+Table No
+: B7
+Bill No
+: 6612
+Bill Date
+: 18-11-2026
+Cashier
+: cashier
+Cover : 1
+No of Items : 11
+DESCRIPTION
+EGGS KEJRIWAL
+SWEET POTATO CHAAT
+KEEMA PAV
+BOMBAY RASTA
+APPAM
+SPICY GARLIC APPAM
+SALLI BOTI
+GREEN CHILLI BANTA
+NAGPUR HOT CHOCOLATE
+WATER
+OAT MILK
+Net Qty : 11.000
+Tax
+CGST02.5 :
+S.CHARGE@10 :
+SGST@2.5 :
+TaxableAmt
+4,433.00
+4,433.00
+4,433.00
+Total Tax:
+Round Off:
+Payable Amt :
+Time : 04:16 PM
+QTY
+RATE
+AMOUNT
+1
+485.00
+499.00
+649.00
+599.00
+175,00
+199.00
+799.00
+399.00
+399.00
+80.00
+150.00
+485.00
+499.00
+649.00
+599.00
+175.00
+199.00
+799.00
+399.00
+399.00
+80.00
+150.00
+B111 Total : 4433.0
+TaxAt
+121.
+443
+121
+687.12
+-0,12
+5120. 0
+"""
+
+    static let silkBazaarPhotoA = """
+GSTIN: 27 AAVFM8428R1Z0
+CASH/CARD
+SilkBazaar
+A Cottage Industry
+• FIRDOS
+Gut No. 22, At Sulibhanjan, Tq. Khuldabad, Dist. Ch. Sambhajinagar (Aurangabad).
+Phone: 9325219394, Whatsapp: 7888008494
+To,
+Receipt No. 11925
+Date: 27/11/86
+Sr. No.
+DESCRIPTION
+1
+sasee
+Rate
+4500
+Qty.
+Ramonn
+45007
+Rs. In Words :
+TERMS:
+1) All Subject to Aurangabad Jurisdiction.
+2) Once goods sold will not be taken back.
+3) Exchange within 30 days after that no query will be entertained.
+4) All silk products to be dry cleaned only.
+5) Without bill no exchange.
+TOTAL
+4500
+For
+mugbal
+SilkBazaar
+"""
+
+    static let silkBazaarPhotoB = """
+GSTIN: 27AAVFM8428R1Z0
+CASH/CARD
+SilkBazaar
+A Cottage Industry
+FIRDOS
+Gut No. 22, At Sulibhanjan, Tq. Khuldabad, Dist. Ch. Sambhajinagar (Aurangabad).
+Phone: 9325219394, Whatsapp: 7888008494
+To,
+Receipt No. 11925
+Date: 27/11/26
+Sr. No.
+DESCRIPTION
+saree
+Rate
+4500
+Qty.
+Amount
+Rs.
+Ps/
+4500
+Rs. In Words :
+TERMS:
+1) All Subject to Aurangabad Jurisdiction.
+2) Once goods sold will not be taken back.
+3) Exchange within 30 days after that no query will be entertained.
+4) All silk products to be dry cleaned only.
+5) Without bill no exchange.
+TOTAL
+14500,
+For
+mughal
+SilkBazaar
+T
+"""
 }
