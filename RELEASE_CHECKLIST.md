@@ -233,7 +233,17 @@ Owner: **Neeraj (Admin)**. Draft copy is in `APP_STORE_LISTING.md`.
   (checked: no StoreKit file, no demo data). Upload first failed on
   2026-11-26 ("PLA Update available"); the Account Holder accepted the updated
   agreement and **☑ uploaded 2026-12-01** via `xcodebuild -exportArchive`.
-  Next: ☐ add (3) to DTG Public Beta with a What to Test note, ☐ tell testers.
+  Next: (superseded by (4)) ☐ add (3) to DTG Public Beta with a What to Test note, ☐ tell testers.
+- ◐ **2026-12-03: TestFlight build 1.0.1 (4)** from `feature/recently-deleted-and-share`
+  (`287320e`): India receipt rules (payable/GST/round-off, ₹ misread as 7,
+  day-first dates), Re-process (swipe + Edit), tap-to-pick suggestions,
+  printed-content duplicate check + undo "Not a Duplicate", Customize
+  (Show/Don't Count/Hide per category), first-launch currency question,
+  currency saved on every receipt, lakh/crore ₹ grouping. 621 tests pass.
+  Archive: `~/Library/Developer/Xcode/Archives/2026-12-03/ReceiptDrop 1.0.1 (4).xcarchive`.
+  ☑ uploaded 2026-12-03 via `xcodebuild -exportArchive`.
+  Next: ☐ add (4) to DTG Public Beta (Beta App Review) with the What to Test
+  note, ☐ tell testers (Richa: test ₹ receipts in India). Skip (3).
   Warning from upload: from April 2027 builds need the iOS 27 SDK (Xcode 27).
   When submitting 1.0.1 to the App
   Store, **choose the build deliberately**: (2) is without these features,
