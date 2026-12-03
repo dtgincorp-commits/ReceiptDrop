@@ -112,6 +112,7 @@ struct ReceiptCountryProfile: Equatable {
         for text in texts {
             if let labelled = labelledPayable(in: text) { return labelled }
         }
+        if let summed = gstSummaryTotal(texts: texts) { return summed }
         if let net = lessDeduction(rows: rows, flat: flat) { return net }
         if let modelAmount, let withTax = taxablePlusTax(modelAmount, texts: texts) { return withTax }
         for text in texts {
@@ -141,6 +142,51 @@ struct ReceiptCountryProfile: Equatable {
             return Reading(value: repaired, source: last.label, addsUp: true)
         }
         return Reading(value: last.value, source: last.label, addsUp: false)
+    }
+
+    /// The GST summary row — "TOTAL 381.60 16.70 16.70 33.40" (taxable,
+    /// CGST, SGST, tax) — adds up to the amount paid, and that amount is
+    /// printed elsewhere, often rounded to the rupee (Kalyan Silks: 11372.86
+    /// + 284.32 + 284.32 = 11941.50, paid 11,941.00). Needs no labels, so it
+    /// survives a stamp over "Net Payable" and OCR moving numbers around.
+    private func gstSummaryTotal(texts: [String]) -> Reading? {
+        var printed = Set<Double>()
+        var rows: [[Double]] = []
+        for text in texts {
+            for line in Self.lines(text) {
+                printed.formUnion(ReceiptAmountDetector.amounts(in: line).compactMap(Double.init))
+                if line.filter(\.isLetter).isEmpty, let whole = Self.lastFigure(in: line), whole > 0 {
+                    printed.insert(whole)
+                }
+                // Taxable value first, then the tax columns, all in paise.
+                let values = Self.figures(in: line, withDecimals: true)
+                if values.count >= 3, let base = values.first, values.allSatisfy({ $0 <= base }) {
+                    rows.append(values)
+                }
+            }
+        }
+        var found: [Double] = []
+        for row in rows {
+            guard let base = row.first, base > 0 else { continue }
+            let taxes = Array(row.dropFirst())
+            // Either the tax columns (CGST + SGST [+ IGST]) or the last
+            // "tax amount" column alone; each must be a small share of the base.
+            var sums: [Double] = []
+            if taxes.count >= 2 { sums.append(taxes.dropLast().reduce(0, +)) }
+            if let last = taxes.last { sums.append(last) }
+            for tax in Set(sums) where tax > 0 && tax <= base * 0.30 {
+                let total = base + tax
+                let matches = printed.filter { abs($0 - total) < 1.0 && $0 > base }
+                // A whole rupee after round off is what was paid.
+                if let paid = matches.first(where: { $0 == $0.rounded() }) ?? matches.min(by: {
+                    abs($0 - total) < abs($1 - total)
+                }) {
+                    found.append(paid)
+                }
+            }
+        }
+        guard let paid = found.max() else { return nil }
+        return Reading(value: paid, source: "taxable value plus GST", addsUp: true)
     }
 
     /// A figure taken off another, where the result is printed too: cash
@@ -307,21 +353,28 @@ struct ReceiptCountryProfile: Equatable {
     /// "₹1145", "5120. 0", "4,433.00", "-0.12". Rates like "@2.5" and
     /// percentages are skipped.
     static func lastFigure(in text: String) -> Double? {
+        figures(in: text).last
+    }
+
+    /// Every money-like figure on a line, left to right; `withDecimals`
+    /// keeps only those printed with paise ("284.32", not a "1,000" qty).
+    static func figures(in text: String, withDecimals: Bool = false) -> [Double] {
         let pattern = #"(?<![@\d.,])(-\s?)?[₹]?\s?(\d{1,3}(?:,\d{2})*,\d{3}|\d+)(?:[.,]\s?(\d{1,2}))?(?![\d%])"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         let range = NSRange(text.startIndex..., in: text)
-        for match in regex.matches(in: text, range: range).reversed() {
-            guard let whole = Range(match.range(at: 2), in: text) else { continue }
+        return regex.matches(in: text, range: range).compactMap { match in
+            guard let whole = Range(match.range(at: 2), in: text) else { return nil }
             // "2026" in a date, "04:27" in a time: not money.
             let after = Range(match.range, in: text).map { text[$0.upperBound...] } ?? ""
-            if after.hasPrefix(":") || after.hasPrefix("/") || after.hasPrefix("-") { continue }
+            if after.hasPrefix(":") || after.hasPrefix("/") || after.hasPrefix("-") { return nil }
             var number = text[whole].replacingOccurrences(of: ",", with: "")
-            if let fraction = Range(match.range(at: 3), in: text) { number += "." + text[fraction] }
-            guard var value = Double(number) else { continue }
+            let fraction = Range(match.range(at: 3), in: text)
+            if withDecimals, fraction == nil { return nil }
+            if let fraction { number += "." + text[fraction] }
+            guard var value = Double(number) else { return nil }
             if match.range(at: 1).location != NSNotFound { value = -value }
             return value
         }
-        return nil
     }
 
     // MARK: - Vendor type

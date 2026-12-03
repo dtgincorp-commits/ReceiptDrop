@@ -78,6 +78,21 @@ final class ReceiptCountryProfileTests: XCTestCase {
         XCTAssertEqual(scan("", flat: F.asiTicketFlat, rows: F.asiTicketRows).amount, "25.00")
     }
 
+    /// On the iPhone, OCR read the crumpled Kalyan bill a little differently
+    /// and the refund/saved figures didn't land beside their labels, so
+    /// Re-process offered nothing (and the user picked "TOTALS 11372.86",
+    /// the taxable value). The GST summary row still adds up to 11,941.
+    func testKalyanFromTheGSTSummaryWhenRefundAndSavedLinesAreUnreadable() {
+        let unreadable = ["refund", "saved", "paid", "cash", "total amount"]
+        func scramble(_ text: String) -> String {
+            text.components(separatedBy: "\n")
+                .filter { line in !unreadable.contains { line.lowercased().contains($0) } }
+                .joined(separator: "\n")
+        }
+        XCTAssertEqual(paid(scramble(F.kalyanRows), scramble(F.kalyanFlat), model: 11372.86), 11941)
+        XCTAssertEqual(scan("11372.86", flat: scramble(F.kalyanFlat), rows: scramble(F.kalyanRows)).amount, "11941.00")
+    }
+
     func testFiguresIncludeWholeRupeesAndSkipRatesAndDates() {
         XCTAssertEqual(ReceiptCountryProfile.lastFigure(in: "PAY: 3182"), 3182)
         XCTAssertEqual(ReceiptCountryProfile.lastFigure(in: "Payable Amt :  5120. 0"), 5120)
