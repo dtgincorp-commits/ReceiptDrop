@@ -40,6 +40,13 @@ final class ReceiptCountryProfileTests: XCTestCase {
         XCTAssertEqual(paid(F.silkBazaarRows, F.silkBazaarFlat, model: 14500), 4500)
     }
 
+    /// Saved as ₹90 (the coffee). GRAND TOT ₹95 = ₹90 + ₹4.50 GST, rounded,
+    /// and OCR read it as "795" with GRAND and TOT on separate lines.
+    func testKailasCoffeeRoundedGrandTotal() {
+        XCTAssertEqual(paid(F.kailasCoffeeRows, F.kailasCoffeeFlat, model: 90), 95)
+        XCTAssertEqual(scan("90", flat: F.kailasCoffeeFlat, rows: F.kailasCoffeeRows).amount, "95.00")
+    }
+
     /// Read ₹190.48 — the taxable value; + ₹9.52 GST = ₹200.00 paid.
     func testApolloTaxableValuePlusGST() {
         XCTAssertEqual(paid(F.apolloRows, F.apolloFlat, model: 190.48), 200)

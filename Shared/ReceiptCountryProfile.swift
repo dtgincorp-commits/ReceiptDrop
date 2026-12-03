@@ -112,7 +112,7 @@ struct ReceiptCountryProfile: Equatable {
             if let labelled = labelledPayable(in: text) { return labelled }
         }
         if let net = lessDeduction(rows: rows, flat: flat) { return net }
-        if let modelAmount, let withTax = taxableplusTax(modelAmount, in: flat) { return withTax }
+        if let modelAmount, let withTax = taxablePlusTax(modelAmount, texts: texts) { return withTax }
         for text in texts {
             if let plain = plainTotal(in: text) { return plain }
         }
@@ -173,18 +173,52 @@ struct ReceiptCountryProfile: Equatable {
 
     /// The model stopped at the taxable value: that plus a printed tax
     /// figure is another printed figure — the amount paid.
-    private func taxableplusTax(_ amount: Double, in text: String) -> Reading? {
-        let printed = ReceiptAmountDetector.amounts(in: text).compactMap(Double.init)
-        let taxes = Self.lines(text)
-            .filter { line in (taxLabels + taxTotalLabels).contains(where: { line.lowercased().contains($0) }) }
-            .flatMap { ReceiptAmountDetector.amounts(in: $0).compactMap(Double.init) }
-        let candidates = Set(printed + taxes).filter { $0 > 0 && $0 < amount * 0.35 }
+    private func taxablePlusTax(_ amount: Double, texts: [String]) -> Reading? {
+        var printed = Set<Double>()
+        var taxes = Set<Double>()
+        var hasRoundOff = false
+        for text in texts {
+            let lines = Self.lines(text)
+            for (index, line) in lines.enumerated() {
+                let lower = line.lowercased()
+                printed.formUnion(ReceiptAmountDetector.amounts(in: line).compactMap(Double.init))
+                // A whole-rupee total on a line of its own ("3182", or
+                // "795" for a ₹95 whose ₹ was read as 7).
+                if line.filter(\.isLetter).isEmpty, let whole = Self.lastFigure(in: line), whole > 0 {
+                    printed.insert(whole)
+                    if let repaired = withoutMisreadSymbol(whole) { printed.insert(repaired) }
+                }
+                if roundOffLabels.contains(where: { lower.contains($0) }) { hasRoundOff = true }
+                guard (taxLabels + taxTotalLabels).contains(where: { lower.contains($0) }) else { continue }
+                // The tax figure is on the label's line or, when OCR split
+                // them, the line after.
+                let own = ReceiptAmountDetector.amounts(in: line).compactMap(Double.init)
+                taxes.formUnion(own)
+                if own.isEmpty, index + 1 < lines.count {
+                    taxes.formUnion(ReceiptAmountDetector.amounts(in: lines[index + 1]).compactMap(Double.init))
+                }
+            }
+        }
+        let candidates = printed.union(taxes).filter { $0 > 0 && $0 < amount * 0.35 }
         let totals = candidates.compactMap { tax -> Double? in
             let sum = amount + tax
-            return printed.first(where: { abs($0 - sum) <= 0.011 })
+            if let exact = printed.first(where: { abs($0 - sum) <= 0.011 }) { return exact }
+            // Billed in whole rupees after a Round Off line: ₹90 + ₹4.50
+            // GST is paid as ₹95.
+            let rounded = sum.rounded()
+            if hasRoundOff, abs(rounded - sum) > 0.001, printed.contains(rounded) { return rounded }
+            return nil
         }
         guard let paid = totals.max() else { return nil }
         return Reading(value: paid, source: "taxable value plus GST", addsUp: true)
+    }
+
+    /// 795 → 95 when the first digit is a misread ₹.
+    private func withoutMisreadSymbol(_ value: Double) -> Double? {
+        let digits = String(Int(value.rounded()))
+        guard value == value.rounded(), let first = digits.first, symbolMisreads.contains(first),
+              digits.count > 1, let trimmed = Double(digits.dropFirst()), trimmed > 0 else { return nil }
+        return trimmed
     }
 
     /// A simple bill with no GST lines: its "TOTAL" figure (handwritten
