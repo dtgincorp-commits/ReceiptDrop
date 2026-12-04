@@ -129,6 +129,7 @@
 		91B1D508C2908A0EB0045532 /* CategoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 820F21560AF35EFF72979693 /* CategoryStore.swift */; };
 		92B9B6475BC80D6F58BD16D1 /* TorchPreferenceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BF53CB390C89FC9984BDC13 /* TorchPreferenceStore.swift */; };
 		92F201D6F31D97D89B47FC79 /* SyntheticReceiptGeneratorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20A43BBE13816C33913B4FA /* SyntheticReceiptGeneratorTests.swift */; };
+		9357696B9C31E501D2438916 /* ModelDeclinedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE4F9F0191689CA0C46536C0 /* ModelDeclinedTests.swift */; };
 		94C1488C8061205BFD249837 /* LocalReceiptStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 692D7F4C89AC5761011D00F8 /* LocalReceiptStoreTests.swift */; };
 		96C6718D9DF2BB43D9402C98 /* AdaptiveCategoryPickerStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07BDF38B71C73D066236EEB8 /* AdaptiveCategoryPickerStyle.swift */; };
 		986877CE36E68C3BF767AAD1 /* EditReceiptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2487A2052B551FC00FDF8D17 /* EditReceiptView.swift */; };
@@ -389,6 +390,7 @@
 		D82B6FF53C985F3570C022F3 /* ReceiptDrop.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ReceiptDrop.entitlements; sourceTree = "<group>"; };
 		DA2824290D31913A3EAF9B34 /* CurrencyConfirmSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyConfirmSheet.swift; sourceTree = "<group>"; };
 		DBA96B565E53DE2D77E26D1C /* AmountReadingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmountReadingTests.swift; sourceTree = "<group>"; };
+		DE4F9F0191689CA0C46536C0 /* ModelDeclinedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDeclinedTests.swift; sourceTree = "<group>"; };
 		E03258CA24E3618F36E11AE7 /* BillCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BillCaptureView.swift; sourceTree = "<group>"; };
 		E09FF1A61ACC24D913C73900 /* ReceiptAmountDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptAmountDetector.swift; sourceTree = "<group>"; };
 		E14E726F15AFD68EA4EDD567 /* InsightsCaseGroupingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightsCaseGroupingTests.swift; sourceTree = "<group>"; };
@@ -448,6 +450,7 @@
 				1E9F98C3A8C057A179F0CBE1 /* ManualEntryOCRPrefillTests.swift */,
 				789972440BA93C2739F33479 /* ManualEntrySaveWithReviewTests.swift */,
 				C7572ABE1D5D55670254BF7E /* MissingAmountTests.swift */,
+				DE4F9F0191689CA0C46536C0 /* ModelDeclinedTests.swift */,
 				7DAE53DEE5607D779606A877 /* NonPriceNumberTests.swift */,
 				8035774AB81153A376A8A94A /* PaymentReferenceTests.swift */,
 				88E7E21710FB0D29A91A9541 /* PhotoPickerTipTests.swift */,
@@ -1032,6 +1035,7 @@
 				F210E6892B5CEBFAC855857E /* ManualEntryOCRPrefillTests.swift in Sources */,
 				1E94254423D4555F1AFB3C0A /* ManualEntrySaveWithReviewTests.swift in Sources */,
 				1C4451922C5E35FD9DF3F6B4 /* MissingAmountTests.swift in Sources */,
+				9357696B9C31E501D2438916 /* ModelDeclinedTests.swift in Sources */,
 				A088C77AF85C7844FDA79EBF /* NonPriceNumberTests.swift in Sources */,
 				E1222132F0E5B12350F0458C /* PaymentReferenceTests.swift in Sources */,
 				44F242CDEE1E7FAF38171AE5 /* PhotoPickerTipTests.swift in Sources */,

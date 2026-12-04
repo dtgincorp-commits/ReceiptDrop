@@ -280,7 +280,16 @@ struct FoundationModelsService: ReceiptExtractor {
             let response = try await session.respond(to: prompt, generating: ReceiptDraft.self)
             draft = response.content
         } catch {
-            throw FoundationModelsError.modelUnavailable(error.localizedDescription)
+            // The model is available (checked above) but wouldn't or couldn't
+            // answer for this receipt. Its safety filter misfires on some
+            // ordinary bills — a handwritten jewellery delivery challan came
+            // back "Detected content likely to be unsafe" (Dec 2026) — and
+            // reporting that as "Apple Intelligence isn't available" failed
+            // the receipt and told the user to change a setting that was
+            // already on. Read it from the printed text instead, flagged so
+            // the user checks it.
+            return Self.printedTextReading(ocrText: ocrText, layoutText: layoutText,
+                                           reason: Self.declineReason(error))
         }
 
         // Hand off to the same model-agnostic HITL safety net every provider
@@ -297,6 +306,28 @@ struct FoundationModelsService: ReceiptExtractor {
     }
 
     // MARK: - Look Again
+
+    /// The receipt read without the model: its printed text through the
+    /// same candidates and checks Re-process uses, always flagged for review.
+    static func printedTextReading(ocrText: String, layoutText: String?, reason: String) -> ExtractedReceipt {
+        let candidates = ReceiptFieldCandidates(text: ocrText, layoutText: layoutText)
+        return ExtractedReceipt.build(
+            vendor: candidates.vendors.first ?? "",
+            rawWorkDate: candidates.dates.first ?? "",
+            amount: candidates.amounts.first?.value ?? ManualEntryOCRPrefill.likelyGrandTotal(in: ocrText) ?? "",
+            comments: "", rawVendorType: "",
+            modelReportedLowConfidence: true, modelReason: reason,
+            sourceText: ocrText, layoutText: layoutText)
+    }
+
+    /// Why the model didn't read this receipt, in words for the review note.
+    static func declineReason(_ error: Error) -> String {
+        if let generation = error as? LanguageModelSession.GenerationError,
+           case .guardrailViolation = generation {
+            return "Apple Intelligence's safety filter declined this receipt (it sometimes misfires on ordinary bills), so it was read from the printed text — please check the amount, date and vendor"
+        }
+        return "Apple Intelligence couldn't read this receipt this time, so it was read from the printed text — please check the amount, date and vendor"
+    }
 
     /// A second, narrower read for "Re-process": instead of "read this
     /// receipt", the model gets the amounts actually printed on it — each
