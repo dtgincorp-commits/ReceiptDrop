@@ -339,7 +339,7 @@ struct CategoryDetailView: View {
                         Text("\(entries.count)").foregroundStyle(.secondary)
                     }
                 }
-                Picker("Under All", selection: Binding(
+                Picker("In the All View", selection: Binding(
                     get: { categoryStore.allViewMode(for: category) },
                     set: { categoryStore.setAllViewMode($0, for: category) })
                 ) {

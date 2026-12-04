@@ -16,11 +16,11 @@ struct TotalCategoriesSheet: View {
                         row(category)
                     }
                 } footer: {
-                    Text("Show, Don't Count lists the receipts but leaves them out of the total. Hide leaves them out of both. Tapping a category's pill still shows all its receipts and its own total.")
+                    Text("For the All view: Count shows a category's receipts and adds them to the total. Don't Count shows them but leaves them out of the total. Hidden leaves them out of both. Tapping a category's pill always shows all its receipts and its own total.")
                 }
             }
             .environment(\.defaultMinListRowHeight, 38)
-            .navigationTitle("Under All")
+            .navigationTitle("Show/Hide Categories")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
