@@ -204,6 +204,10 @@ enum ReceiptDateDetector {
 
     // MARK: - Pass 1: NSDataDetector
 
+    /// A word that names a date without digits ("Dec", "Monday", "today").
+    private static let monthOrWeekdayWord =
+        #"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b|\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(day)?\b|\b(today|tomorrow|yesterday)\b"#
+
     private static func dataDetectorDates(in text: String) -> PassResult {
         guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else {
             return PassResult()
@@ -221,9 +225,18 @@ enum ReceiptDateDetector {
             // "date-like string was excluded" case — there was never a date
             // here to begin with, just a time.
             if let range = Range(match.range, in: text) {
-                let matchedText = text[range].trimmingCharacters(in: .whitespaces)
-                if matchedText.range(of: #"^\d{1,2}:\d{2}(:\d{2})?\s*([AaPp]\.?[Mm]\.?)?$"#,
-                                      options: .regularExpression) != nil {
+                // Times also come with company: "05:18:54 TKT#67",
+                // "05: 17", "12.25 PM", "11:25 AM ⏎ 12.25 PM" — each of
+                // which the detector also reported as *today* (Uttarakhand
+                // and Delhi Metro tickets, Dec 2026), and newest-first
+                // ordering then put today ahead of the real printed date.
+                // So remove every time from the matched text; if no digit
+                // or month/weekday word is left, there was no date in it.
+                let withoutTimes = String(text[range]).replacingOccurrences(
+                    of: #"(?i)\d{1,2}\s?:\s?\d{2}(\s?:\s?\d{2})?(\s*[ap]\.?\s?m\.?)?|\d{1,2}\.\d{2}\s*[ap]\.?\s?m\.?"#,
+                    with: " ", options: .regularExpression)
+                if withoutTimes.rangeOfCharacter(from: .decimalDigits) == nil,
+                   withoutTimes.range(of: Self.monthOrWeekdayWord, options: [.regularExpression, .caseInsensitive]) == nil {
                     continue
                 }
             }

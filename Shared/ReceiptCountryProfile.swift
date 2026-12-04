@@ -118,6 +118,33 @@ struct ReceiptCountryProfile: Equatable {
         for text in texts {
             if let plain = plainTotal(in: text) { return plain }
         }
+        for text in texts {
+            if let price = labelledPrice(in: text) { return price }
+        }
+        return nil
+    }
+
+    /// A ticket or simple bill with no GST and no "Total": its labelled
+    /// price — "Price : Rs.40.00" (Kochi Metro), "Ticket Amount: ₹10",
+    /// "AMT ₹30.00", "Fare". Tried last, so it never overrides the rules
+    /// above. Read from rows, where the label and its number share a line.
+    private func labelledPrice(in text: String) -> Reading? {
+        let lower = text.lowercased()
+        guard !taxLabels.contains(where: { lower.contains($0) }) else { return nil }
+        let label = #"(?i)\b(price|ticket amount|ticket amt|fare|amt|amount)\b\s*[:=-]?"#
+        for line in Self.lines(text).reversed() {
+            let l = line.lowercased()
+            guard l.range(of: label, options: .regularExpression) != nil,
+                  !["sub", "tax", "qty", "km", "saved", "disc", "words"].contains(where: { l.contains($0) }),
+                  let at = line.range(of: label, options: .regularExpression) else { continue }
+            // "Rs.40.00" → "40.00": the figure reader skips a number glued
+            // to a dot, so drop the "Rs." first.
+            let after = line[at.upperBound...].replacingOccurrences(
+                of: #"(?i)\brs\.?"#, with: " ", options: .regularExpression)
+            if let value = Self.lastFigure(in: after), value > 0 {
+                return Reading(value: value, source: Self.label(of: line), addsUp: false)
+            }
+        }
         return nil
     }
 

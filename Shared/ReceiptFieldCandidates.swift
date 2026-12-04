@@ -41,7 +41,7 @@ struct ReceiptFieldCandidates: Equatable {
     /// `layoutText`: the receipt read row by row, when there is one.
     init(text: String, layoutText: String? = nil, now: Date = Date(), calendar: Calendar = .current) {
         let profile = ReceiptCountryProfile.detect(in: text)
-        amounts = Self.amounts(in: text)
+        amounts = Self.amounts(in: Self.withoutNonPrices(text))
         // The country's own reading of the amount paid comes first: an
         // Indian "PAY: 3182" has no decimals, so the general reader above
         // never sees it.
@@ -58,6 +58,30 @@ struct ReceiptFieldCandidates: Equatable {
     }
 
     // MARK: - Amounts
+
+    /// The text with things that look like money but never are blanked out:
+    /// ticket and reference numbers with several dots ("6541.10.113.146",
+    /// read as ₹65,411,011,314 on a Kochi Metro ticket), dates
+    /// ("08.05.22", read as 80,522), clock times ("12.25 PM") and phone
+    /// numbers ("1099,0474-2745298" — a Kollam helpline). Lines keep their
+    /// place, so labels still sit beside their amounts.
+    static func withoutNonPrices(_ text: String) -> String {
+        let patterns = [
+            // 6541.10.113.146, and "16.267.00" (₹16,267.00 with its comma
+            // read as a dot, else taken as 16,26,700 — Taj, Nov 2026) — but
+            // not two prices OCR glued together, "1900.003800.00"
+            // (2 × 1900.00 = 3800.00 on one MEETHI line): there the middle
+            // part is 4+ digits, never a 3-digit thousands group.
+            #"(?<![\d.])(?!\d+\.\d{2}\d{2,}\.\d{2}(?![\d.]))\d+(?:\.\d+){2,}"#,
+            #"(?<!\d)\d{1,4}([./-])\d{1,2}\1\d{2,4}(?:/\d{1,2})?(?!\d)"#,  // 08.05.22, 31/03/18, 2026-09-19
+            #"(?i)(?<![\d.])\d{1,2}:\d{2}(?::\d{2})?(?![\d.])(?:\s*[ap]\.?\s?m\.?)?"#, // 14:15:03, 11:25 AM (not "Qty 1: 25.00")
+            #"(?i)\d{1,2}\.\d{2}\s*[ap]\.?\s?m\.?\b"#,                 // 12.25 PM
+            #"[\d,]*\d{3,5}-\d{6,8}"#,                                    // 0474-2745298
+        ]
+        return patterns.reduce(text) {
+            $0.replacingOccurrences(of: $1, with: " ", options: .regularExpression)
+        }
+    }
 
     /// Most likely first: the grand total, then other total-like lines,
     /// subtotal, taxes, and anything else largest first. Tip-suggestion
