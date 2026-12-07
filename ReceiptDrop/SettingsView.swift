@@ -53,6 +53,16 @@ struct SettingsView: View {
         ISO8601DateFormatter().date(from: BuildInfo.builtAt)
     }
 
+    /// A support email with the version filled in, so a reply knows which
+    /// build the question is about.
+    static var supportMailURL: URL? {
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = AppConstants.supportEmail
+        components.queryItems = [URLQueryItem(name: "subject", value: "Receipts4Tax support (\(versionLine))")]
+        return components.url
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -366,6 +376,25 @@ struct SettingsView: View {
                     Text("Vendor Types")
                 } footer: {
                     Text("Gives older or manually-entered receipts a business type, so they show up in type-based search.")
+                }
+
+                // Reachable from Settings, not only from the subscription
+                // screen most people never open: App Review checks that the
+                // privacy policy is in the app, and users need a way to ask
+                // for help or for their data to be deleted.
+                Section {
+                    if let privacy = URL(string: AppConstants.privacyPolicyURL) {
+                        Link(destination: privacy) {
+                            Label("Privacy Policy", systemImage: "hand.raised")
+                        }
+                    }
+                    if let support = Self.supportMailURL {
+                        Link(destination: support) {
+                            Label("Contact Support", systemImage: "envelope")
+                        }
+                    }
+                } header: {
+                    Text("Help & Privacy")
                 }
 
                 // The installed version and build, so anyone can confirm

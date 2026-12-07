@@ -41,3 +41,13 @@ final class CSVFormulaInjectionTests: XCTestCase {
         XCTAssertEqual(LocalReceiptStore.withoutFormulaGuard("'twas a cafe"), "'twas a cafe")
     }
 }
+
+/// Settings' Contact Support link opens a mail to the policy's address.
+final class SupportLinkTests: XCTestCase {
+    func testSupportLinkIsAMailWithTheVersion() throws {
+        let url = try XCTUnwrap(SettingsView.supportMailURL)
+        XCTAssertEqual(url.scheme, "mailto")
+        XCTAssertTrue(url.absoluteString.hasPrefix("mailto:\(AppConstants.supportEmail)?subject="), url.absoluteString)
+        XCTAssertTrue(url.absoluteString.contains("Receipts4Tax"))
+    }
+}

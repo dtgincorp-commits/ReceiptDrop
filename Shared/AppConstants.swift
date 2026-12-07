@@ -155,6 +155,11 @@ enum AppConstants {
     /// same URL in App Store Connect's Privacy Policy URL field.
     static let privacyPolicyURL = "https://www.dtgincorp.com/privacy"
 
+    /// Where "Contact Support" in Settings writes to — the same address the
+    /// privacy policy's Contact section gives. Email rather than a web page
+    /// so it works even when the website doesn't.
+    static let supportEmail = "dtgincorp@gmail.com"
+
     /// CSV header row, written when a category's local log file is first created.
     /// Currency and the converted amount come last so every reader that
     /// picks columns by position (vendor 0 … receipt file 4) is unaffected.
