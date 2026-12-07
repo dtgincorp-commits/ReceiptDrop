@@ -222,8 +222,21 @@ struct SubmissionPipeline {
     /// of it that could drift. Everything `run` does around this (duplicate
     /// checks, file save, CSV append, history) is deliberately not reachable
     /// from there: an eval must never write a receipt.
+    #if DEBUG
+    /// See `extractWithFallback`. Tests only.
+    static var testExtractor: ReceiptExtractor?
+    #endif
+
     static func extractWithFallback(data: Data, kind: ReceiptKind, categoryContext: String,
                                               forcedProvider: ExtractionProvider? = nil) async throws -> ExtractedReceipt {
+        #if DEBUG
+        // Tests drive the whole capture → read → save flow with a stand-in
+        // reader, without Apple Intelligence or a network. Compiled out of
+        // release builds.
+        if let stub = testExtractor {
+            return try await stub.extract(data: data, kind: kind, categoryContext: categoryContext)
+        }
+        #endif
         let effectiveProvider = forcedProvider ?? ExtractionSettings.provider
         try ExtractionSettings.assertProviderAllowed(effectiveProvider)
         let extractor = ExtractionSettings.extractor(for: effectiveProvider)
