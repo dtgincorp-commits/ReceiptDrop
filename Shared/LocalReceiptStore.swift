@@ -863,7 +863,7 @@ enum LocalReceiptStore {
             i += 1
         }
         fields.append(current)
-        return fields
+        return fields.map(withoutFormulaGuard)
     }
 
     /// Includes a short random suffix — the timestamp alone is only
@@ -918,10 +918,31 @@ enum LocalReceiptStore {
     }
 
     private static func csvField(_ value: String) -> String {
+        let value = formulaSafe(value)
         if value.contains(",") || value.contains("\"") || value.contains("\n") {
             return "\"\(value.replacingOccurrences(of: "\"", with: "\"\""))\""
         }
         return value
+    }
+
+    /// Characters that make Excel, Numbers and Google Sheets treat a cell as
+    /// a formula. Vendor names and comments come from OCR, the AI and typing,
+    /// and this CSV is what a CPA opens — so text starting with one of these
+    /// gets a leading apostrophe, the standard defence against CSV/formula
+    /// injection (OWASP). Plain numbers are left alone: a refund of "-12.50"
+    /// must stay a number.
+    private static let formulaTriggers: Set<Character> = ["=", "+", "-", "@", "\t", "\r"]
+
+    static func formulaSafe(_ value: String) -> String {
+        guard let first = value.first, formulaTriggers.contains(first), Double(value) == nil else { return value }
+        return "'" + value
+    }
+
+    /// Undoes `formulaSafe` when the app reads its own CSV back.
+    static func withoutFormulaGuard(_ field: String) -> String {
+        guard field.hasPrefix("'"), let next = field.dropFirst().first, formulaTriggers.contains(next),
+              Double(field.dropFirst()) == nil else { return field }
+        return String(field.dropFirst())
     }
 }
 
