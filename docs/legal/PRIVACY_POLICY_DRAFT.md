@@ -72,8 +72,10 @@ must change before that build ships.]
 
 - **Camera** — only to photograph a receipt when you choose to.
 - **Photos** — the system photo picker; the app sees only the images you pick.
-- **Contacts** — only if you use "Check a Bill" quick-send: you pick one person in the
-  system contact picker, and only that name and number are saved, on your device.
+- [Only once "Check a Bill" ships — it is switched off in this release
+  (`AppConstants.billItemizationEnabled = false`):] **Contacts** — only if you use "Check a
+  Bill" quick-send: you pick one person in the system contact picker, and only that name and
+  number are saved, on your device.
 
 The app does not ask for location, microphone, health or tracking permission.
 
