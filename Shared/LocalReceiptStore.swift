@@ -23,12 +23,13 @@ enum LocalReceiptStore {
     ///
     /// Photos are stored downscaled to 1568px on the long edge (~10× smaller
     /// than a full camera shot) — receipts only need to stay legible, and this
-    /// keeps the app's storage from growing ~1GB/year. Same limit Claude reads
-    /// them at, so extraction quality is unaffected. PDFs are stored as-is.
+    /// keeps the app's storage in check — see `ReceiptFileHash.storedMaxPixel`
+    /// for the size kept and why it's above what the AI is sent. PDFs are
+    /// stored as-is.
     static func save(data: Data, category: String, kind: ReceiptKind) throws -> String {
         let folder = try spoolCategoryFolder(category)
         let name = fileName(category: category, kind: kind)
-        let stored = kind == .image ? (ClaudeService.downscaledJPEG(from: data) ?? data) : data
+        let stored = ReceiptFileHash.storedRepresentation(of: data, kind: kind)
         try stored.write(to: folder.appendingPathComponent(name))
         return name
     }

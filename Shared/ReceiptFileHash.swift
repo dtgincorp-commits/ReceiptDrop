@@ -15,8 +15,8 @@ import CryptoKit
 ///
 /// `hash(of:)` is the primitive; everything else here is about hashing the
 /// right bytes. `LocalReceiptStore.save` doesn't store what it's handed —
-/// for images it stores `ClaudeService.downscaledJPEG(from: data) ?? data`,
-/// re-encoding anything above 1568px and passing anything already at or
+/// for images it stores `storedRepresentation(of:kind:)`, re-encoding
+/// anything above `storedMaxPixel` and passing anything already at or
 /// under that size through untouched. Two submissions of the identical
 /// photo only produce identical stored bytes if they're hashed *after* that
 /// normalization; hashing the raw incoming bytes would make two really-
@@ -56,8 +56,16 @@ enum ReceiptFileHash {
     /// freshly-submitted receipt's hash would stop matching the hash the
     /// backfill computes from that same receipt's file on disk.
     static func storedRepresentation(of data: Data, kind: ReceiptKind) -> Data {
-        kind == .image ? (ClaudeService.downscaledJPEG(from: data) ?? data) : data
+        kind == .image ? (ClaudeService.downscaledJPEG(from: data, maxPixel: storedMaxPixel) ?? data) : data
     }
+
+    /// The long edge a stored receipt photo keeps. Was 1568 — the size the AI
+    /// is sent — which left long, narrow receipts under 400 px across (a
+    /// Kalyan Silks bill: 1568 × 394), too small for fine print to stay
+    /// legible as a tax record (IRS Rev. Proc. 97-22 asks for a legible
+    /// copy). 3072 keeps twice the detail for about 3× the space (~1.4 MB a
+    /// photo); uploads to an AI provider still use 1568.
+    static let storedMaxPixel = 3072
 
     /// Convenience for the common case: normalize then hash, in one call —
     /// what `SubmissionPipeline` uses at submit time, before the file is
