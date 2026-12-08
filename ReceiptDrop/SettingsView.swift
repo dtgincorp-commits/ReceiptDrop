@@ -210,6 +210,11 @@ struct SettingsView: View {
                 case .azureDocumentIntelligence:
                     AzureAPIKeySection()
                 case .appleOnDevice:
+                    // With cloud AI off there's nothing to say here once the
+                    // model is ready — skip the section rather than leave an
+                    // empty group with a stray footer.
+                    if AppConstants.cloudAIEnabled || appleOnDeviceDownloading
+                        || appleIntelligenceNotEnabled || AppleIntelligenceSupport.deviceCannotRun {
                     Section {
                         if AppConstants.cloudAIEnabled {
                             Label("No API key needed — reading happens on-device.",
@@ -258,6 +263,7 @@ struct SettingsView: View {
                         }
                     } footer: {
                         Text("Reading and search both run on-device.")
+                    }
                     }
                 }
 
