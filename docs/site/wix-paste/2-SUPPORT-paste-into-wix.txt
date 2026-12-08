@@ -1,0 +1,26 @@
+Receipts4Tax Support
+
+by DATA TECHNOLOGY GROUP INC.
+
+Contact us
+
+Email dtgincorp@gmail.com, or in the app go to Settings → Help & Privacy → Contact Support (it fills in your app version).
+
+Common questions
+
+Where are my receipts?
+On your iPhone. Open the Files app → On My iPhone → Receipts4Tax. We never receive them.
+
+How do I back up?
+Settings → Archive & Backup. The app makes a backup on your phone each week; save a copy to iCloud Drive or a computer so you can recover if you lose your phone.
+
+A receipt was read wrong.
+Swipe right on it and tap Re-process, or open Edit and tap a suggested value.
+
+How do I delete my data?
+Delete receipts in the app (they stay in Recently Deleted for 30 days), or delete the app to remove everything.
+
+Subscriptions
+Subscriptions are managed by Apple: iPhone Settings → your name → Subscriptions.
+
+Privacy Policy: https://www.dtgincorp.com/privacy

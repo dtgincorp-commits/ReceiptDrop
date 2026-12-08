@@ -1,0 +1,88 @@
+Privacy Policy — Receipts4Tax
+
+Last updated: December 8, 2026
+
+Receipts4Tax ("the app") is published by DATA TECHNOLOGY GROUP INC. ("we", "us"), 10752 Rogueriver Bnd, Tustin, CA 92782, United States.
+
+The short version: your receipts are stored on your own iPhone. We do not run servers, we have no user accounts, and we never receive your receipts, amounts or business details. The only times data leaves your phone are the ones listed below.
+
+1. What the app stores, and where
+
+Everything you record is stored only on your device, in the app's storage and in a container shared with the app's Share Extension:
+• receipt photos and PDFs, and any extra pages you attach;
+• the details read from them or typed by you — vendor, date, amount, currency, exchange rate, category, business type, comments and notes;
+• your categories, settings and preferences;
+• a short "fingerprint" of each receipt's printed numbers, used only to spot the same receipt saved twice.
+
+Receipts and their spreadsheet (CSV) logs are visible in the iOS Files app under On My iPhone → Receipts4Tax.
+
+Backups. Receipt photos are excluded from iCloud and computer device backups on purpose. The app makes its own backup archive (Settings → Archive & Backup), about once a week by default. That archive is kept on your iPhone; it is copied off your phone only if your iPhone's iCloud Backup is on, or if you save a copy elsewhere yourself (for example to iCloud Drive). If you lose your phone without an off-phone copy, your receipts cannot be recovered — by you or by us.
+
+Deleting. Deleted receipts go to Recently Deleted and are erased automatically after 30 days, or at once if you empty it. Deleting the app removes everything it stored on your device. Backup archives you copied elsewhere are yours to delete.
+
+2. When data leaves your device
+
+• Reading a receipt with Apple On-Device (the default): nothing is sent.
+• Reading a receipt with a cloud AI provider you set up (off unless you add your own API key): the receipt image or its recognised text is sent to the provider you chose — Anthropic, OpenAI, Google (Gemini), Perplexity or Microsoft (Azure) — under your own API key and account.
+• Converting a foreign-currency receipt to your home currency: a date and two currency codes (e.g. "2026-11-27, INR, USD") are sent to Frankfurter (api.frankfurter.dev), a free service publishing European Central Bank rates. No receipt content is sent. Like any website, the service sees your device's IP address.
+• Subscribing: handled entirely by Apple (App Store). We receive no payment or card details.
+• Sharing a receipt: whatever you choose to share goes to whoever you send it to, through iOS sharing.
+
+When you use a cloud AI provider, that provider's terms and privacy policy govern the data you send, under your own account with them; we are not a party to that exchange and never see it. Their policies:
+• Anthropic: https://www.anthropic.com/legal/privacy
+• OpenAI: https://openai.com/policies/privacy-policy
+• Google: https://policies.google.com/privacy
+• Perplexity: https://www.perplexity.ai/hub/legal/privacy-policy
+• Microsoft: https://privacy.microsoft.com/privacystatement
+These providers are based outside India (mostly in the United States) — see section 6.
+
+API keys you enter are stored in the iOS Keychain on your device and sent only to the matching provider. You can remove them in Settings.
+
+3. What we do not do
+
+No analytics, advertising, tracking or crash-reporting software. No user accounts. No selling or sharing of personal information. We do not receive your receipts, so we cannot read, use, sell or lose them.
+
+4. Permissions
+
+• Camera — only to photograph a receipt when you choose to.
+• Photos — the system photo picker; the app sees only the images you pick.
+The app does not ask for location, microphone, contacts, health or tracking permission.
+
+5. Your choices and rights
+
+Because your data stays on your device, you control it directly: view, correct, export (Files app or Archive & Backup) and delete it in the app at any time, and stop all receipt transfers by keeping Apple On-Device reading and removing any cloud API keys.
+
+To ask us anything about your privacy, or to make a request under the laws below, email dtgincorp@gmail.com or use Settings → Help & Privacy → Contact Support in the app. We reply within 30 days. Since we hold none of your receipt data, most requests can be completed by you in the app; we will explain how.
+
+6. India — Digital Personal Data Protection Act, 2023
+
+• What personal data and why: receipt photos and the details you record, stored on your device to keep your expense and tax records; and the optional transfers in section 2, each for the purpose stated there.
+• Consent and withdrawal: receipts are sent to a cloud AI provider only after you add your own key. You can withdraw at any time, as easily as you gave it, by removing the key in Settings or deleting receipts or the app. Withdrawal does not affect processing already done.
+• Transfer outside India: cloud AI providers and the exchange-rate service are located outside India (mainly the United States and the European Union).
+• Your rights: to information about your data, to correction and erasure, to nominate another person to exercise your rights, and to have grievances addressed. Most of these you can exercise yourself in the app (section 5).
+• Privacy contact for India (Grievance Officer): Neeraj Nagpal, DATA TECHNOLOGY GROUP INC., Tustin, California, USA — dtgincorp@gmail.com.
+• If you are not satisfied with our response, you may complain to the Data Protection Board of India.
+• Age: Receipts4Tax is intended for adults 18 and over.
+
+7. United States — California and other state privacy laws
+
+• Personal information we collect: none. Information you record stays on your device and is not received by us.
+• Sale or sharing: we do not sell or share personal information, including for cross-context behavioural advertising, and have not done so in the past 12 months.
+• Sensitive personal information: we do not collect it.
+• Your rights to know, delete, correct and opt out, and not to be discriminated against for using them, can be exercised through the contact in section 5. Because we hold no data about you, we will confirm that and explain how to delete data on your device.
+
+8. Children
+
+Receipts4Tax is a record-keeping tool for adults (18 and over) and is not directed at children.
+
+9. Retention
+
+We retain nothing, because we receive nothing. On your device, receipts are kept until you delete them; the app never deletes a receipt on its own, except that items you delete are erased from Recently Deleted after 30 days.
+
+10. Changes
+
+We will update this page and the date at the top, and note material changes in the app's release notes.
+
+11. Contact
+
+DATA TECHNOLOGY GROUP INC., 10752 Rogueriver Bnd, Tustin, CA 92782, United States — dtgincorp@gmail.com
