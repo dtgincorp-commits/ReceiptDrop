@@ -71,7 +71,9 @@ struct CameraPermissionPrimingView: View {
                     .font(.title2.weight(.semibold))
                     .multilineTextAlignment(.center)
 
-                Text("To scan a receipt, we need access to your camera. Nothing you photograph ever leaves your phone unless you connect an AI provider yourself.")
+                Text(AppConstants.cloudAIEnabled
+                     ? "To scan a receipt, we need access to your camera. Nothing you photograph ever leaves your phone unless you connect an AI provider yourself."
+                     : "To scan a receipt, we need access to your camera. Nothing you photograph ever leaves your phone.")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

@@ -414,9 +414,13 @@ struct ReceiptSubmitView: View {
                                 // heading for whichever situation this is.
                                 Text(proceedWithoutAI
                                      ? "AI unreachable — please check these details"
-                                     : "No AI connected — please check these details")
+                                     : AppConstants.cloudAIEnabled
+                                        ? "No AI connected — please check these details"
+                                        : "Read from the printed text — please check these details")
                                     .font(.subheadline.weight(.semibold))
-                                Text("Nothing here was read by an AI. On-device text recognition (OCR) filled in what it could find below — it may be wrong, mismatched, or missing, so compare every field against the receipt before saving.")
+                                Text(AppConstants.cloudAIEnabled
+                                     ? "Nothing here was read by an AI. On-device text recognition (OCR) filled in what it could find below — it may be wrong, mismatched, or missing, so compare every field against the receipt before saving."
+                                     : "Without Apple Intelligence, the app filled in what it found in the printed text below — it may be wrong or missing, so compare every field against the receipt before saving.")
                                     .font(.caption)
                                     // Red, not secondary grey. Verified against
                                     // a real Home Depot receipt: OCR prefilled
@@ -663,6 +667,9 @@ struct ReceiptSubmitView: View {
         }
 
         isPrefillingManualFields = true
+        // Stays on until the fields are filled, including the second read
+        // below for the amount and vendor.
+        defer { isPrefillingManualFields = false }
 
         // Prefer layout-aware text over flat OCR. `VisionOCRService.recognizeText`
         // joins Vision's raw text observations with no positional information at
@@ -690,7 +697,6 @@ struct ReceiptSubmitView: View {
         if text == nil || text?.isEmpty == true {
             text = try? await VisionOCRService.recognizeText(in: imageData)
         }
-        isPrefillingManualFields = false
 
         // Recorded even when there's no text — `.noTextRecognized` is a
         // distinct, reportable outcome, not the absence of one.
@@ -701,10 +707,22 @@ struct ReceiptSubmitView: View {
         // Only fill in fields still at their untouched default — if a fast
         // typist has already started editing before OCR finishes, don't
         // stomp on what they typed.
-        if manualAmount.isEmpty, let amount = ManualEntryOCRPrefill.likelyGrandTotal(in: text) {
+        // Amount and vendor come from the newer printed-text reader (the
+        // one Re-process uses, with the country rules); see
+        // `ManualEntryOCRPrefill.formGuesses`. It wants the plain OCR text
+        // plus, for countries that need it, row-by-row text — the layout
+        // string above stays the fallback.
+        var flat = text
+        var layout: String?
+        if attachment.kind == .image {
+            flat = (try? await VisionOCRService.recognizeText(in: imageData)) ?? text
+            layout = await ReceiptFieldCandidates.layoutText(data: imageData, isPDF: false, flat: flat)
+        }
+        let guesses = ManualEntryOCRPrefill.formGuesses(flat: flat, layout: layout, fallbackText: text)
+        if manualAmount.isEmpty, let amount = guesses.amount {
             manualAmount = amount
         }
-        if manualVendor.isEmpty, let vendor = ManualEntryOCRPrefill.likelyVendorLine(in: text) {
+        if manualVendor.isEmpty, let vendor = guesses.vendor {
             manualVendor = vendor
         }
         // Same "don't stomp on what the user typed" rule as the two fields

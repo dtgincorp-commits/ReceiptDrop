@@ -156,7 +156,9 @@ struct ConnectAIView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Receipts4Tax uses AI to read the vendor, date, and amount off each receipt photo. Pick whichever you already use — or the free option. This takes about two minutes, once.")
+                    Text(AppConstants.cloudAIEnabled
+                         ? "Receipts4Tax uses AI to read the vendor, date, and amount off each receipt photo. Pick whichever you already use — or the free option. This takes about two minutes, once."
+                         : "Receipts4Tax reads the vendor, date, and amount off each receipt photo, right on this iPhone. Nothing is sent anywhere.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -223,8 +225,21 @@ struct ConnectAIView: View {
                             .font(.caption.weight(.semibold))
                         }
                     }
+                } else if AppleIntelligenceSupport.deviceCannotRun {
+                    // Older iPhone: say plainly what happens here, and what a
+                    // newer one adds — information, not a sales pitch.
+                    Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(AppleIntelligenceSupport.notSupportedTitle)
+                                .font(.body.weight(.semibold))
+                            Text(AppleIntelligenceSupport.notSupportedDetail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
 
+                if AppConstants.cloudAIEnabled {
                 Section {
                     ForEach(WizardProvider.allCases) { provider in
                         NavigationLink(value: provider) {
@@ -252,15 +267,16 @@ struct ConnectAIView: View {
                         }
                     }
                 }
+                }
             }
-            .navigationTitle("Connect an AI")
+            .navigationTitle(AppConstants.cloudAIEnabled ? "Connect an AI" : "Reading Receipts")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: WizardProvider.self) { provider in
                 ProviderSetupView(provider: provider, finish: finish)
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Set Up Later") {
+                    Button(AppConstants.cloudAIEnabled ? "Set Up Later" : "Continue") {
                         AISetupState.hasCompletedSetup = true
                         finish()
                     }

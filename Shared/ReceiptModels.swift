@@ -1260,6 +1260,10 @@ enum ExtractionSettings {
             // "configured" provider that isn't — the honest fallback for
             // incapable devices is the OCR-prefill path, not another provider
             // pretending to be ready.
+            // Cloud providers switched off (see `AppConstants.cloudAIEnabled`):
+            // Apple On-Device whatever was saved, so a tester who had picked
+            // Claude is moved over without their setting being erased.
+            guard AppConstants.cloudAIEnabled else { return .appleOnDevice }
             guard let raw = defaults.string(forKey: AppConstants.DefaultsKeys.extractionProvider),
                   let value = ExtractionProvider(rawValue: raw) else { return .appleOnDevice }
             return value
@@ -1295,7 +1299,7 @@ enum ExtractionSettings {
     /// persisted one — the invariant needs to be structural, not something
     /// every future caller has to remember to check themselves.
     static func assertProviderAllowed(_ provider: ExtractionProvider) throws {
-        if offlineOnly && provider != .appleOnDevice {
+        if (offlineOnly || !AppConstants.cloudAIEnabled) && provider != .appleOnDevice {
             throw OfflineModeError.cloudProviderBlocked(provider)
         }
     }

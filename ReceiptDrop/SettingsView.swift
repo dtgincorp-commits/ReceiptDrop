@@ -69,6 +69,7 @@ struct SettingsView: View {
                 subscriptionSection
 
                 Section {
+                    if AppConstants.cloudAIEnabled {
                     Picker("AI Provider", selection: $selectedProvider) {
                         ForEach(ExtractionProvider.allCases) { provider in
                             Text(provider.displayName).tag(provider)
@@ -109,10 +110,22 @@ struct SettingsView: View {
                     } label: {
                         Label("Connect AI (Guided Setup)…", systemImage: "wand.and.stars")
                     }
+                    } else {
+                        // Cloud AI switched off (`AppConstants.cloudAIEnabled`):
+                        // one honest line about how receipts are read here.
+                        Label(AppleIntelligenceSupport.deviceCannotRun
+                              ? "Receipts are pre-filled from their printed text for you to check."
+                              : "Receipts are read by Apple Intelligence on this iPhone.",
+                              systemImage: "iphone")
+                    }
 
                     SettingsInfoButton(
                         title: "Receipt Extraction",
-                        detail: """
+                        detail: !AppConstants.cloudAIEnabled ? """
+                            Receipts are read on this iPhone by Apple Intelligence — no account, no key, and nothing is sent anywhere. It needs iPhone 15 Pro or newer, with the latest iOS and Apple Intelligence turned on.
+
+                            On other iPhones, the app fills in the amount, vendor and date from the receipt's printed text, and you check them before saving.
+                            """ : """
                             Extraction Mode
 
                             "On-Device OCR Text" reads the receipt on your phone for free and sends only the text — faster and cheaper. Hard-to-read receipts automatically retry with the full image.
@@ -131,9 +144,11 @@ struct SettingsView: View {
                             """,
                         topic: $infoTopic)
                 } header: {
-                    Text("Receipt Extraction")
+                    Text(AppConstants.cloudAIEnabled ? "Receipt Extraction" : "Reading Receipts")
                 } footer: {
-                    Text("On-Device OCR sends only text — faster and cheaper. Apple On-Device keeps everything on your phone (iOS 26+).")
+                    Text(AppConstants.cloudAIEnabled
+                         ? "On-Device OCR sends only text — faster and cheaper. Apple On-Device keeps everything on your phone (iOS 26+)."
+                         : "Everything is read on this iPhone. Nothing is sent anywhere.")
                 }
 
                 // The visible privacy claim stays a full row rather than
@@ -196,10 +211,12 @@ struct SettingsView: View {
                     AzureAPIKeySection()
                 case .appleOnDevice:
                     Section {
-                        Label("No API key needed — reading happens on-device.",
-                              systemImage: "checkmark.seal")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        if AppConstants.cloudAIEnabled {
+                            Label("No API key needed — reading happens on-device.",
+                                  systemImage: "checkmark.seal")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                         // The model can be mid-download even after this
                         // provider is selected (e.g. picked before setup
                         // finished, or the phone hasn't had Wi-Fi+charging
@@ -216,6 +233,19 @@ struct SettingsView: View {
                         // enables Apple Intelligence months later, or wants
                         // to jump to the toggle at all, can always find it
                         // by way of this provider's own Settings row.
+                        if AppleIntelligenceSupport.deviceCannotRun {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(AppleIntelligenceSupport.notSupportedTitle)
+                                        .font(.caption.weight(.semibold))
+                                    Text(AppleIntelligenceSupport.notSupportedDetail)
+                                        .font(.caption)
+                                }
+                            } icon: {
+                                Image(systemName: "info.circle")
+                            }
+                            .foregroundStyle(.secondary)
+                        }
                         if appleIntelligenceNotEnabled {
                             Label("Apple Intelligence is off for this iPhone — turn it on for zero-setup, on-device reading.",
                                   systemImage: "gearshape")

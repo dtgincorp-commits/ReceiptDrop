@@ -12,6 +12,7 @@
 		0369C28D357DC89548A9CF71 /* QuickSendContactStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C55D1066ECBE9ED09826A40 /* QuickSendContactStore.swift */; };
 		03CE0A595DF69045D38F93B0 /* CurrencyPinTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BE1786D8E17426DCF6607D6 /* CurrencyPinTests.swift */; };
 		0569DAF760811346CE91F7CC /* ReceiptFieldCandidates.swift in Sources */ = {isa = PBXBuildFile; fileRef = A487CE4ADF44FCB98B8D4A85 /* ReceiptFieldCandidates.swift */; };
+		0715D7C580F3BDA3C4D58F2C /* AppleIntelligenceSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23E677578E2A07ECAC19441D /* AppleIntelligenceSupport.swift */; };
 		0A932F628E1DA811D4270E99 /* AzureDocumentIntelligenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D8C1B2CC52448F9E1515329 /* AzureDocumentIntelligenceService.swift */; };
 		0CD87B02D1D708E6541290F4 /* SubscriptionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 724ABF3CA2B6A25CAF5DC20B /* SubscriptionService.swift */; };
 		0D011B960EBACF2F29413D2C /* TravelCurrencyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C514A653E05E6C1D2D6FB54 /* TravelCurrencyTests.swift */; };
@@ -96,6 +97,7 @@
 		62CE4F2668CA7F194F2EC045 /* AmountReadingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBA96B565E53DE2D77E26D1C /* AmountReadingTests.swift */; };
 		674FAF45C59E0A1ECCE520AA /* ReceiptCropService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EE145F3A4C712818F908A82 /* ReceiptCropService.swift */; };
 		6A955B67B2CFC0810453E619 /* TimeZoneCountry.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABC0D5B240AB4FA79B6D82DB /* TimeZoneCountry.swift */; };
+		6CB6B7ACF7DCEF2E27E8DE5D /* AppleIntelligenceSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23E677578E2A07ECAC19441D /* AppleIntelligenceSupport.swift */; };
 		6CFF07F06C11F02E05B0118C /* ReceiptCountryProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 737E62C5D979E667C685E517 /* ReceiptCountryProfile.swift */; };
 		6E31165B30F8C0FC4F3D11F8 /* CoreFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB3D14B6833521EF47805C93 /* CoreFlowTests.swift */; };
 		7040892571E02033641ABEA5 /* ReceiptAllowance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D0E6505B3A8749E27DEEF25 /* ReceiptAllowance.swift */; };
@@ -139,6 +141,7 @@
 		9B6EF7B44DF6ABBE6B508386 /* BatchSubmissionRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50557937A6FFA7EE5E0A83CD /* BatchSubmissionRunner.swift */; };
 		9BBA3B009C6F0F4AC8066DFD /* BillItemizationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59F671CC05560D0329CB8D2F /* BillItemizationService.swift */; };
 		9D8CFA582B47C35EB43B1CDC /* ExtractionSettingsOverrideTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACF73882CBDC5F84C48D9030 /* ExtractionSettingsOverrideTests.swift */; };
+		9EA71061C8E15872557ED224 /* AppleOnlyReadingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE23E2E49665ADA40B9F817F /* AppleOnlyReadingTests.swift */; };
 		9FFCC53F9104DE83324DD46A /* BatchReceiptSubmitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B5CC0C2403B122863DCF1E3 /* BatchReceiptSubmitView.swift */; };
 		A088C77AF85C7844FDA79EBF /* NonPriceNumberTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DAE53DEE5607D779606A877 /* NonPriceNumberTests.swift */; };
 		A138BC54F5D082BCBFFCD53F /* SpendingInsightsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B9C7F659B17F23A554F8347 /* SpendingInsightsService.swift */; };
@@ -274,6 +277,7 @@
 		206194FDE9F965CE3B3949AB /* TotalCategoriesSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TotalCategoriesSheet.swift; sourceTree = "<group>"; };
 		2079E5EC54AC037758908FF5 /* ReceiptDateDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptDateDetector.swift; sourceTree = "<group>"; };
 		21D87B0E04C004C048B153C0 /* NewReceiptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewReceiptView.swift; sourceTree = "<group>"; };
+		23E677578E2A07ECAC19441D /* AppleIntelligenceSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleIntelligenceSupport.swift; sourceTree = "<group>"; };
 		2487A2052B551FC00FDF8D17 /* EditReceiptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditReceiptView.swift; sourceTree = "<group>"; };
 		24F99E4477C2AFEDD8DC698B /* ShareExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		2BA4083781DB6C6A6F55D792 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -398,6 +402,7 @@
 		D82B6FF53C985F3570C022F3 /* ReceiptDrop.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ReceiptDrop.entitlements; sourceTree = "<group>"; };
 		DA2824290D31913A3EAF9B34 /* CurrencyConfirmSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyConfirmSheet.swift; sourceTree = "<group>"; };
 		DBA96B565E53DE2D77E26D1C /* AmountReadingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmountReadingTests.swift; sourceTree = "<group>"; };
+		DE23E2E49665ADA40B9F817F /* AppleOnlyReadingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleOnlyReadingTests.swift; sourceTree = "<group>"; };
 		DE4F9F0191689CA0C46536C0 /* ModelDeclinedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDeclinedTests.swift; sourceTree = "<group>"; };
 		E03258CA24E3618F36E11AE7 /* BillCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BillCaptureView.swift; sourceTree = "<group>"; };
 		E09FF1A61ACC24D913C73900 /* ReceiptAmountDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptAmountDetector.swift; sourceTree = "<group>"; };
@@ -435,6 +440,7 @@
 			isa = PBXGroup;
 			children = (
 				DBA96B565E53DE2D77E26D1C /* AmountReadingTests.swift */,
+				DE23E2E49665ADA40B9F817F /* AppleOnlyReadingTests.swift */,
 				6D5D15E75C57846F860C9D3B /* AttachmentThumbnailTests.swift */,
 				C73C7857CE029812A12151F4 /* AutoBackupStampTests.swift */,
 				73AC06E4421B3B7CA2D9CDF9 /* CameraPermissionPrimingTests.swift */,
@@ -529,6 +535,7 @@
 				57A6948A63FFA9B34F336984 /* AppAppearance.swift */,
 				E2941693C5D3EECC412C2593 /* AppConstants.swift */,
 				75F1DCAB3A0B8F31D59D2036 /* AppCurrency.swift */,
+				23E677578E2A07ECAC19441D /* AppleIntelligenceSupport.swift */,
 				65429EAA84DE433AE5FE8369 /* AppTextSize.swift */,
 				CDBA80332CC2662CA3FB1FD8 /* AttachmentThumbnail.swift */,
 				0D8C1B2CC52448F9E1515329 /* AzureDocumentIntelligenceService.swift */,
@@ -853,6 +860,7 @@
 				7BEB3A1247963FEF61B950FE /* AppConstants.swift in Sources */,
 				71CCDF38BD3109B77E790035 /* AppCurrency.swift in Sources */,
 				A933026D14369CB556BD7573 /* AppTextSize.swift in Sources */,
+				0715D7C580F3BDA3C4D58F2C /* AppleIntelligenceSupport.swift in Sources */,
 				F3DF8803716A82E76ED021D5 /* AttachmentThumbnail.swift in Sources */,
 				16A31AF37D41B42F94982675 /* AutoBackupService.swift in Sources */,
 				E7AED0646507150C7FAAFA65 /* AzureDocumentIntelligenceService.swift in Sources */,
@@ -956,6 +964,7 @@
 				565E406ADD2728D9A3D43D98 /* AppConstants.swift in Sources */,
 				54ED10E6932E78F13E41BA9E /* AppCurrency.swift in Sources */,
 				7DC9169DF1AABEE1E48F39A9 /* AppTextSize.swift in Sources */,
+				6CB6B7ACF7DCEF2E27E8DE5D /* AppleIntelligenceSupport.swift in Sources */,
 				4AECB132A2B48C728708FA5F /* AttachmentThumbnail.swift in Sources */,
 				0A932F628E1DA811D4270E99 /* AzureDocumentIntelligenceService.swift in Sources */,
 				9FFCC53F9104DE83324DD46A /* BatchReceiptSubmitView.swift in Sources */,
@@ -1024,6 +1033,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				62CE4F2668CA7F194F2EC045 /* AmountReadingTests.swift in Sources */,
+				9EA71061C8E15872557ED224 /* AppleOnlyReadingTests.swift in Sources */,
 				390DB692A79E23CA647F6C80 /* AttachmentThumbnailTests.swift in Sources */,
 				D3E9DB76FBCA82BDE6560E19 /* AutoBackupStampTests.swift in Sources */,
 				47367450331121ACE4410A54 /* CSVFormulaInjectionTests.swift in Sources */,

@@ -134,6 +134,20 @@ enum AppConstants {
     /// it should not be deleted as such.
     static let billItemizationEnabled = false
 
+    /// Cloud AI providers (Claude, OpenAI, Gemini, Perplexity, Azure) are
+    /// switched off for the 1.0 release (decided 2026-12-09): receipts are
+    /// read only by Apple Intelligence on the iPhone, and on iPhones without
+    /// it the capture form is pre-filled from the printed text for the user
+    /// to check. That keeps the promise simple — nothing leaves the phone —
+    /// and removes API keys, which most people can't set up anyway.
+    ///
+    /// While false: the provider is always Apple On-Device whatever was
+    /// saved, and Settings and the first-run setup show no cloud options.
+    /// Keys a tester already saved stay in the Keychain, unused. The code is
+    /// kept, not deleted; flip this to `true` to bring the options back
+    /// (and update the privacy policy and App Privacy label first).
+    static let cloudAIEnabled = false
+
     /// Lifetime free allowance before the paywall — see SUBSCRIPTION_PLAN.md.
     /// Does not reset; a user who has ever filed 25 receipts (or was never
     /// grandfathered in) needs a subscription for the 26th, forever.

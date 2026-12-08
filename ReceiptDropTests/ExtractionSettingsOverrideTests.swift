@@ -106,7 +106,10 @@ final class ExtractionSettingsOverrideTests: XCTestCase {
 
     /// With Offline mode off, every provider is allowed — the guard only
     /// ever activates because of the mode, not the provider on its own.
-    func testCloudProviderPassesGuardWhenOfflineModeOff() {
+    func testCloudProviderPassesGuardWhenOfflineModeOff() throws {
+        // Only meaningful while cloud AI is offered at all; with it switched
+        // off every cloud provider is blocked (see AppleOnlyReadingTests).
+        try XCTSkipUnless(AppConstants.cloudAIEnabled, "cloud AI is switched off for this release")
         let originalOfflineOnly = ExtractionSettings.offlineOnly
         defer { ExtractionSettings.offlineOnly = originalOfflineOnly }
         ExtractionSettings.offlineOnly = false

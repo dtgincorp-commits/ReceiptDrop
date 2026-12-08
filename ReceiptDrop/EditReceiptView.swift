@@ -626,7 +626,7 @@ struct EditReceiptView: View {
         } header: {
             Text("Attachments")
         } footer: {
-            Text("Extra pages or supporting photos for this receipt — shown when you preview it, not sent to Claude.")
+            Text("Extra pages or supporting photos for this receipt — shown when you preview it, not read for the receipt's details.")
         }
     }
 
