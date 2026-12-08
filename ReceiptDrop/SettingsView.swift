@@ -66,8 +66,11 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                subscriptionSection
+                receiptsSection
 
+                // Cloud AI setup (provider, mode, keys). Switched off for 1.0
+                // (`AppConstants.cloudAIEnabled`); kept intact for later.
+                if AppConstants.cloudAIEnabled {
                 Section {
                     if AppConstants.cloudAIEnabled {
                     Picker("AI Provider", selection: $selectedProvider) {
@@ -149,34 +152,6 @@ struct SettingsView: View {
                     Text(AppConstants.cloudAIEnabled
                          ? "On-Device OCR sends only text — faster and cheaper. Apple On-Device keeps everything on your phone (iOS 26+)."
                          : "Everything is read on this iPhone. Nothing is sent anywhere.")
-                }
-
-                // The visible privacy claim stays a full row rather than
-                // collapsing behind "Learn more" like the other long text —
-                // it's a trust statement people should meet without having
-                // to go looking, and burying it is the wrong direction.
-                // Only its supporting detail moves into the sheet.
-                Section {
-                    Label {
-                        Text("Receipt images are stored on this iPhone")
-                            .font(.subheadline.weight(.semibold))
-                    } icon: {
-                        Image(systemName: "internaldrive")
-                            .foregroundStyle(.secondary)
-                    }
-
-                    SettingsInfoButton(
-                        title: "On-Device Storage",
-                        detail: """
-                            The app never uploads receipt images anywhere, and marks its receipt storage so system backups skip it — a routine iCloud or iTunes backup of this phone never includes them.
-
-                            They live under On My iPhone → Receipts4Tax in the Files app (local storage). If you copy them yourself into iCloud Drive, Photos (with iCloud Photos on), or another cloud folder, that's your own doing — the app isn't involved.
-
-                            You're still covered if this phone is lost: Backup reminders default to Weekly, and the app also runs backups automatically in the background. Those backup archives (Settings → Archive & Backup) live in a separate folder that does ride along in iCloud Backup, so your receipts have a recovery path without every image being duplicated to iCloud too.
-                            """,
-                        topic: $infoTopic)
-                } footer: {
-                    Text("The app never uploads receipt images, and automatic backups keep them recoverable if you lose this phone.")
                 }
 
                 // Only the currently selected provider's key field is shown —
@@ -267,35 +242,6 @@ struct SettingsView: View {
                     }
                 }
 
-                Section {
-                    NavigationLink {
-                        CategoriesView(onShowReceipts: { category in
-                            receiptsNavigator.showReceipts(filteredTo: category)
-                        })
-                    } label: {
-                        Label("Categories", systemImage: "folder.badge.gearshape")
-                    }
-                    NavigationLink {
-                        RecentlyDeletedView()
-                    } label: {
-                        Label("Recently Deleted", systemImage: "trash")
-                    }
-                    // Reachable even when no duplicates are flagged (the
-                    // Receipts screen's duplicates chip only shows then).
-                    NavigationLink {
-                        DismissedDuplicatesView()
-                    } label: {
-                        Label("Marked Not a Duplicate", systemImage: "eye.slash")
-                    }
-                    NavigationLink {
-                        ArchiveBackupView()
-                    } label: {
-                        Label("Archive & Backup", systemImage: "archivebox")
-                    }
-                } header: {
-                    Text("Receipts")
-                } footer: {
-                    Text("Organize your folders, restore deleted receipts or dismissed duplicate warnings, and back everything up.")
                 }
 
                 #if DEBUG
@@ -349,73 +295,34 @@ struct SettingsView: View {
                 .onAppear { debugFreeUsed = ReceiptAllowance.used }
                 #endif
 
+                // One "General" group in the iOS Settings style: each row an
+                // icon, a name and its current value, changed from a menu.
                 Section {
-                    // `.segmented` throws the Picker's own title away, so
-                    // each control gets an explicit label row above it —
-                    // without one, this section would show two rows of bare
-                    // options with nothing saying what either changes.
-                    // Currency directly below keeps the default picker style
-                    // and therefore renders its own label, which is why only
-                    // this section needs the workaround.
-                    Text("Text Size")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Picker("Text Size", selection: $appTextSize) {
-                        ForEach(AppTextSize.allCases) { size in
-                            Text(size.displayName).tag(size)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-
-                    Text("Appearance")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Picker("Appearance", selection: $appAppearance) {
-                        ForEach(AppAppearance.allCases) { appearance in
-                            Text(appearance.displayName).tag(appearance)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                } header: {
-                    Text("Display")
-                } footer: {
-                    Text("Applies to this app only. \"System\" follows your iPhone's Text Size / Dark Mode setting.")
-                }
-
-                Section {
-                    // Default (wheel/menu) picker style, not .segmented —
-                    // eight options don't fit a segmented control the way
-                    // Text Size's four short labels do.
-                    Picker("Currency", selection: $appCurrency) {
+                    Picker(selection: $appCurrency) {
                         ForEach(AppCurrency.allCases) { currency in
                             Text(currency.displayName).tag(currency)
                         }
-                    }
-                } footer: {
-                    Text("Your home currency. Scanned receipts keep the currency printed on them (₹, €, …). Abroad, if a receipt doesn't show one, Receipts4Tax asks. Totals convert other currencies into this one at the rate on each receipt's date, using European Central Bank rates (only the date and currency codes are sent). Automatic follows your iPhone's Region setting.")
-                }
-
-                Section {
-                    Button {
-                        classifyUnclassified()
                     } label: {
-                        HStack {
-                            Text("Classify Untyped Receipts")
-                            Spacer()
-                            if isClassifying { ProgressView().accessibilityLabel("Classifying receipts") }
+                        SettingsRowLabel("Home Currency", systemImage: "dollarsign", tint: .green)
+                    }
+                    Picker(selection: $appTextSize) {
+                        ForEach(AppTextSize.allCases) { size in
+                            Text(size.displayName).tag(size)
                         }
+                    } label: {
+                        SettingsRowLabel("Text Size", systemImage: "textformat.size", tint: .blue)
                     }
-                    .disabled(isClassifying)
-                    if let classifyMessage {
-                        Text(classifyMessage).font(.caption).foregroundStyle(.secondary)
-                    }
-                    if let classifyError {
-                        Text(classifyError).font(.caption).foregroundStyle(.red)
+                    Picker(selection: $appAppearance) {
+                        ForEach(AppAppearance.allCases) { appearance in
+                            Text(appearance.displayName).tag(appearance)
+                        }
+                    } label: {
+                        SettingsRowLabel("Appearance", systemImage: "circle.lefthalf.filled", tint: .indigo)
                     }
                 } header: {
-                    Text("Vendor Types")
+                    Text("General")
                 } footer: {
-                    Text("Gives older or manually-entered receipts a business type, so they show up in type-based search.")
+                    Text("Receipts keep the currency printed on them; totals convert into your home currency at each receipt's date (European Central Bank rates — only the date and currency codes are sent). \"System\" follows your iPhone's settings.")
                 }
 
                 // Reachable from Settings, not only from the subscription
@@ -423,24 +330,26 @@ struct SettingsView: View {
                 // privacy policy is in the app, and users need a way to ask
                 // for help or for their data to be deleted.
                 Section {
-                    if let privacy = URL(string: AppConstants.privacyPolicyURL) {
-                        Link(destination: privacy) {
-                            Label("Privacy Policy", systemImage: "hand.raised")
-                        }
-                    }
                     if let help = URL(string: AppConstants.supportPageURL) {
                         Link(destination: help) {
-                            Label("Help & FAQ", systemImage: "questionmark.circle")
+                            SettingsRowLabel("Help & FAQ", systemImage: "questionmark", tint: .blue, external: true)
                         }
                     }
                     if let support = Self.supportMailURL {
                         Link(destination: support) {
-                            Label("Contact Support", systemImage: "envelope")
+                            SettingsRowLabel("Contact Support", systemImage: "envelope.fill", tint: .teal, external: true)
+                        }
+                    }
+                    if let privacy = URL(string: AppConstants.privacyPolicyURL) {
+                        Link(destination: privacy) {
+                            SettingsRowLabel("Privacy Policy", systemImage: "hand.raised.fill", tint: .gray, external: true)
                         }
                     }
                 } header: {
                     Text("Help & Privacy")
                 }
+
+                subscriptionAndDataSection
 
                 // The installed version and build, so anyone can confirm
                 // exactly which build a device is running — the same pair
@@ -470,43 +379,93 @@ struct SettingsView: View {
         }
     }
 
-    /// Surfaced here (not just at the wall) so the free-tier limit is never a
-    /// surprise — SUBSCRIPTION_PLAN.md's whole point in showing the count in
-    /// Settings is that a user can see "18 of 25" coming well before their
-    /// 26th receipt gets blocked. Three mutually exclusive states, matched to
-    /// the three ways `ReceiptAllowance` can answer "is this account walled":
-    /// grandfathered (no counter, no upsell — nothing to sell someone who
-    /// was never going to be charged), subscribed (plan + renewal date, no
-    /// counter — the counter is irrelevant once unlimited), or free (the
-    /// count, and the one Subscribe button in the app that isn't reactive to
-    /// having just hit the wall).
+    /// Everything about the user's own receipts, first because it's what
+    /// people come to Settings for.
+    private var receiptsSection: some View {
+        Section {
+            NavigationLink {
+                CategoriesView(onShowReceipts: { category in
+                    receiptsNavigator.showReceipts(filteredTo: category)
+                })
+            } label: {
+                SettingsRowLabel("Categories", systemImage: "folder.fill", tint: .blue)
+            }
+            NavigationLink {
+                ArchiveBackupView()
+            } label: {
+                SettingsRowLabel("Archive & Backup", systemImage: "archivebox.fill", tint: .orange)
+            }
+            NavigationLink {
+                RecentlyDeletedView()
+            } label: {
+                SettingsRowLabel("Recently Deleted", systemImage: "trash.fill", tint: .red)
+            }
+            // Reachable even when no duplicates are flagged (the
+            // Receipts screen's duplicates chip only shows then).
+            NavigationLink {
+                DismissedDuplicatesView()
+            } label: {
+                SettingsRowLabel("Marked Not a Duplicate", systemImage: "eye.slash.fill", tint: .gray)
+            }
+            Button {
+                classifyUnclassified()
+            } label: {
+                HStack {
+                    SettingsRowLabel("Classify Untyped Receipts", systemImage: "tag.fill", tint: .purple)
+                    Spacer()
+                    if isClassifying { ProgressView().accessibilityLabel("Classifying receipts") }
+                }
+            }
+            .disabled(isClassifying)
+            if let classifyMessage {
+                Text(classifyMessage).font(.caption).foregroundStyle(.secondary)
+            }
+            if let classifyError {
+                Text(classifyError).font(.caption).foregroundStyle(.red)
+            }
+        } header: {
+            Text("Receipts")
+        } footer: {
+            Text("Classify gives older or hand-entered receipts a business type, so they show up in type-based search.")
+        }
+    }
+
+    /// The plan, how receipts are read, and where they're kept — one group,
+    /// last, the way iOS puts account details at the end of an app's page.
+    /// The free count stays here so "18 of 25" is visible before the wall.
+    /// Three plan states, matched to `ReceiptAllowance`: grandfathered (no
+    /// upsell), subscribed (renewal date + Manage), or free (count + Subscribe).
     @ViewBuilder
-    private var subscriptionSection: some View {
+    private var subscriptionAndDataSection: some View {
         Section {
             if ReceiptAllowance.isGrandfathered {
-                Label("Unlimited receipts — thanks for being an early user.", systemImage: "heart.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else if subscriptionService.isSubscribed {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("Receipts4Tax Pro", systemImage: "checkmark.seal.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.green)
-                    if let expiry = ReceiptAllowance.cachedExpiry {
-                        Text("Renews \(expiry.formatted(date: .abbreviated, time: .omitted))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                LabeledContent {
+                    Text("Unlimited · Early user")
+                } label: {
+                    SettingsRowLabel("Plan", systemImage: "heart.fill", tint: .pink)
                 }
-                Button("Manage Subscription") {
+            } else if subscriptionService.isSubscribed {
+                LabeledContent {
+                    Text(ReceiptAllowance.cachedExpiry.map {
+                        "Pro · Renews \($0.formatted(date: .abbreviated, time: .omitted))"
+                    } ?? "Receipts4Tax Pro")
+                } label: {
+                    SettingsRowLabel("Plan", systemImage: "checkmark.seal.fill", tint: .green)
+                }
+                Button {
                     openSubscriptionManagement()
+                } label: {
+                    SettingsRowLabel("Manage Subscription", systemImage: "creditcard.fill", tint: .blue, external: true)
                 }
             } else {
                 let used = ReceiptAllowance.used
                 let limit = AppConstants.freeReceiptLimit
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("\(used) of \(limit) free receipts used")
-                        .font(.subheadline)
+                VStack(alignment: .leading, spacing: 8) {
+                    LabeledContent {
+                        Text("\(min(used, limit)) of \(limit) free receipts")
+                    } label: {
+                        SettingsRowLabel("Plan", systemImage: "person.crop.circle.fill", tint: .gray)
+                    }
                     // Capped at 1.0 rather than letting `used` (which can
                     // exceed `limit` transiently via the pending-queue count
                     // — see `ReceiptAllowance.used`) overshoot the bar.
@@ -516,7 +475,8 @@ struct SettingsView: View {
                 Button {
                     showPaywall = true
                 } label: {
-                    Label("Subscribe — Unlimited Receipts", systemImage: "infinity")
+                    SettingsRowLabel("Subscribe — Unlimited Receipts", systemImage: "infinity", tint: .blue,
+                                     titleColor: Theme.actionBlue)
                 }
             }
 
@@ -524,7 +484,7 @@ struct SettingsView: View {
                 restore()
             } label: {
                 HStack {
-                    Text("Restore Purchases")
+                    SettingsRowLabel("Restore Purchases", systemImage: "arrow.clockwise", tint: .gray)
                     Spacer()
                     if restoreInFlight { ProgressView() }
                 }
@@ -535,10 +495,98 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            LabeledContent {
+                Text(AppConstants.cloudAIEnabled ? selectedProvider.displayName
+                     : AppleIntelligenceSupport.deviceCannotRun ? "Printed text" : "Apple Intelligence")
+            } label: {
+                SettingsRowLabel("Receipt Reading", systemImage: "text.viewfinder", tint: .indigo)
+            }
+            if !AppConstants.cloudAIEnabled {
+                readingStatusRows
+            }
+            LabeledContent {
+                Text("This iPhone")
+            } label: {
+                SettingsRowLabel("Storage", systemImage: "internaldrive.fill", tint: .gray)
+            }
+
+            Button {
+                infoTopic = SettingsInfoTopic(
+                    title: "Your Data",
+                    body: (AppleIntelligenceSupport.deviceCannotRun && !AppConstants.cloudAIEnabled
+                           ? Self.readingDetailNoAI : Self.readingDetail) + "\n\n" + Self.storageDetail)
+            } label: {
+                HStack {
+                    SettingsRowLabel("About Your Data", systemImage: "info", tint: .blue)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color(.tertiaryLabel))
+                        .accessibilityHidden(true)
+                }
+            }
         } header: {
-            Text("Subscription")
+            Text("Subscription & Data")
+        } footer: {
+            Text(AppConstants.cloudAIEnabled
+                 ? "Receipt images are stored on this iPhone, and automatic backups keep them recoverable if you lose it."
+                 : "Receipts are read and stored on this iPhone. Nothing is sent anywhere, and automatic backups keep them recoverable if you lose it.")
         }
     }
+
+    /// Apple Intelligence status worth acting on — only shown when there is
+    /// something to say (downloading, switched off, or not supported).
+    @ViewBuilder
+    private var readingStatusRows: some View {
+        if appleOnDeviceDownloading {
+            Label("Apple Intelligence is still downloading — receipts are pre-filled from their printed text until it's ready.",
+                  systemImage: "arrow.down.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        if AppleIntelligenceSupport.deviceCannotRun {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AppleIntelligenceSupport.notSupportedTitle)
+                        .font(.caption.weight(.semibold))
+                    Text(AppleIntelligenceSupport.notSupportedDetail)
+                        .font(.caption)
+                }
+            } icon: {
+                Image(systemName: "info.circle")
+            }
+            .foregroundStyle(.secondary)
+        }
+        if appleIntelligenceNotEnabled {
+            Label("Apple Intelligence is off for this iPhone — turn it on to have receipts read automatically.",
+                  systemImage: "gearshape")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Button("Open Settings") {
+                openSystemSettings()
+            }
+            .font(.caption.weight(.semibold))
+        }
+    }
+
+    static let readingDetail = """
+        Receipts are read on this iPhone by Apple Intelligence — no account, no key, and nothing is sent anywhere. It needs iPhone 15 Pro or newer, with the latest iOS and Apple Intelligence turned on.
+
+        On other iPhones, the app fills in the amount, vendor and date from the receipt's printed text, and you check them before saving.
+        """
+
+    static let readingDetailNoAI = """
+        This iPhone doesn't support Apple Intelligence, so the app fills in the amount, vendor and date from each receipt's printed text, and you check them before saving. Nothing is sent anywhere.
+
+        On iPhone 15 Pro or newer, with the latest iOS and Apple Intelligence turned on, receipts are read automatically.
+        """
+
+    static let storageDetail = """
+        The app never uploads receipt images anywhere, and marks its receipt storage so system backups skip it — a routine iCloud or computer backup of this phone never includes them. They live under On My iPhone → Receipts4Tax in the Files app.
+
+        You're still covered if this phone is lost: the app backs up about once a week, automatically. Those backup archives (Settings → Archive & Backup) live in a separate folder that does ride along in iCloud Backup, so your receipts have a recovery path without every image being duplicated to iCloud too.
+        """
 
     private func restore() {
         restoreInFlight = true
@@ -570,7 +618,9 @@ struct SettingsView: View {
         classifyMessage = nil
         classifyError = nil
         guard ExtractionSettings.aiConfigured else {
-            classifyError = "This needs an AI — use Connect AI above."
+            classifyError = AppConstants.cloudAIEnabled
+                ? "This needs an AI — use Connect AI above."
+                : "This needs Apple Intelligence, which this iPhone doesn't have turned on or doesn't support."
             return
         }
         isClassifying = true
@@ -1783,5 +1833,47 @@ struct CustomVendorTypesView: View {
     private func delete(at offsets: IndexSet) {
         CustomVendorTypeStore.remove(at: offsets)
         customTypes = CustomVendorTypeStore.customTypes
+    }
+}
+
+/// An iOS Settings–style row: white symbol on a small rounded colored
+/// square, then the title in the primary color. `external` adds the
+/// arrow that says "this opens outside the app" (a web page or Mail).
+struct SettingsRowLabel: View {
+    let title: String
+    let systemImage: String
+    let tint: Color
+    var external = false
+    /// `Color.primary`, not `.primary`: inside a Button or Link the
+    /// hierarchical `.primary` resolves to the tint and the title turns blue.
+    var titleColor: Color = Color.primary
+
+    init(_ title: String, systemImage: String, tint: Color, external: Bool = false,
+         titleColor: Color = Color.primary) {
+        self.title = title
+        self.systemImage = systemImage
+        self.tint = tint
+        self.external = external
+        self.titleColor = titleColor
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .accessibilityHidden(true)
+            Text(title)
+                .foregroundStyle(titleColor)
+            if external {
+                Spacer(minLength: 4)
+                Image(systemName: "arrow.up.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color(.tertiaryLabel))
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }

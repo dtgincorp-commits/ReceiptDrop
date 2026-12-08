@@ -61,8 +61,8 @@ struct CurrencySetupView: View {
                     Text("Totals are shown in this currency")
                 } footer: {
                     Text(hasReceipts
-                         ? "Receipts you've already saved keep their own currency. You can change this any time in Settings → Currency."
-                         : "Each receipt keeps the currency printed on it (₹, €, …); totals convert into this one. You can change it any time in Settings → Currency.")
+                         ? "Receipts you've already saved keep their own currency. You can change this any time in Settings → Home Currency."
+                         : "Each receipt keeps the currency printed on it (₹, €, …); totals convert into this one. You can change it any time in Settings → Home Currency.")
                 }
             }
             .navigationTitle("Your Currency")

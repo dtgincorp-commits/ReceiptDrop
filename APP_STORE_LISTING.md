@@ -160,14 +160,14 @@ so leave "Sign-in required" unticked.
 Receipts4Tax keeps a searchable log of business expenses from receipt photos. No account or sign-in is needed.
 
 READING RECEIPTS
-Receipts are read on the device by Apple Intelligence (iPhone 15 Pro or newer, Apple Intelligence on), with no setup, account or key. On devices without Apple Intelligence, the capture form is pre-filled from the receipt's printed text for the user to check and save; Settings > Reading Receipts explains this.
+Receipts are read on the device by Apple Intelligence (iPhone 15 Pro or newer, Apple Intelligence on), with no setup, account or key. On devices without Apple Intelligence, the capture form is pre-filled from the receipt's printed text for the user to check and save; Settings > Subscription & Data > Receipt Reading shows which applies.
 With no receipts yet, "Try a Sample Receipt" on the first screen shows the whole flow without a camera.
 
 SHARE EXTENSION
 In Photos (or Files/Mail), open any receipt image or PDF > Share > Receipts4Tax > choose a category > Save. Open the app: the receipt appears under Receipts. Up to 20 items can be shared at once.
 
 SUBSCRIPTION (Receipts4Tax Pro, $7.99/year, auto-renewing)
-The first 25 receipts are free; the 26th opens the paywall. Directly: Settings > Subscription > "Subscribe — Unlimited Receipts". Restore Purchases is there and on the paywall, which links Terms of Use and Privacy Policy. Privacy Policy, Help & FAQ and Contact Support are also under Settings > Help & Privacy.
+The first 25 receipts are free; the 26th opens the paywall. Directly: Settings > Subscription & Data (at the bottom) > "Subscribe — Unlimited Receipts". Restore Purchases is there and on the paywall, which links Terms of Use and Privacy Policy. Privacy Policy, Help & FAQ and Contact Support are also under Settings > Help & Privacy.
 
 NETWORK
 No server of ours and no third-party AI. The only network call is api.frankfurter.dev for exchange rates (a date and currency codes only).
