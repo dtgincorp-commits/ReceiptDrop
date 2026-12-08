@@ -251,6 +251,17 @@ Owner: **Neeraj (Admin)**. Draft copy is in `APP_STORE_LISTING.md`.
   Store, **choose the build deliberately**: (2) is without these features,
   (3) has them. New in (3): the app calls api.frankfurter.dev for exchange
   rates (date + currency codes only, no user data).
+- ◐ **2026-12-08: TestFlight build 1.0.1 (5)** from `audit/pre-release-fixes`
+  (`18d06a3`, includes everything in (4)): Settings → Help & Privacy (Privacy
+  Policy + Contact Support), CSV formula-injection guard, stored photos kept at
+  3072 px, core-flow tests. 638 tests pass. Archive:
+  `~/Library/Developer/Xcode/Archives/2026-12-08/ReceiptDrop 1.0.1 (5).xcarchive`
+  (checked: no StoreKit file, no test stub). ☑ uploaded 2026-12-08 via
+  `xcodebuild -exportArchive`. Next: ☐ add to DTG Internal + DTG Public Beta
+  with a What to Test note, ☐ testers update. Submit (5) or later, not (4).
+- ☑ 2026-12-08: privacy page https://www.dtgincorp.com/privacy updated (Wix);
+  support page https://www.dtgincorp.com/receipts4tax-support created.
+  ☐ Support URL in the 1.0.1 version page still says /support — change it.
 - ☑ App Store Connect's version page reads **1.0.1** (seen 2026-10-14).
 - ☑ 2026-10-14 (Claude, via Chrome): version page filled in from
   `APP_STORE_LISTING.md` and saved; "Sign-in required" unticked; release
