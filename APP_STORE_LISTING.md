@@ -47,18 +47,11 @@ Photograph a receipt, scan it with the document scanner, pick one from your
 library, import a PDF, or share one straight from Mail, Messages, or any other
 app. Enter details by hand when you'd rather.
 
-AI THAT READS RECEIPTS — AND YOU CHOOSE WHOSE
-Connect Claude, OpenAI, Gemini, Perplexity, or Microsoft Document Intelligence
-using your own API key. When you do, your receipt is sent to that company and
-handled under their privacy terms — we're not in the middle, and we don't proxy
-it.
-
-Prefer that nothing leaves at all? Choose Apple On-Device extraction. The
-receipt is read by Apple's on-device model, on your iPhone, with no network
-involved.
-
-Or use no AI. On-device text recognition fills in what it can and you confirm
-the rest.
+READ ON YOUR IPHONE, NOT IN THE CLOUD
+Apple Intelligence reads the vendor, date, and amount on your iPhone — no
+account, no API key, and nothing sent anywhere. Works on iPhone 15 Pro or
+newer with Apple Intelligence turned on. On other iPhones, the details are
+pre-filled from the receipt's printed text for you to check.
 
 BUILT FOR TAX TIME
 Organize receipts into your own categories. Each one keeps a plain CSV log you
@@ -66,8 +59,8 @@ can open in Numbers, Excel, or hand straight to your accountant — no export
 step, no proprietary format, no lock-in.
 
 FIND ANYTHING
-Search by vendor, amount, date, or category. With an AI connected, ask in plain
-English — "restaurants over $100".
+Search by vendor, amount, date, or category. With Apple Intelligence, ask in
+plain English — "restaurants over $100".
 
 DON'T PAY TWICE
 Duplicate detection catches the same receipt entered twice, including the
@@ -117,14 +110,12 @@ There is no backend and no analytics SDK of any kind (grepped for Firebase,
 Mixpanel, Amplitude, Crashlytics, Sentry — none present). This is a claim about
 *us*, which is why it survives regardless of what the user configures.
 
-**Do NOT write "your receipts never leave your phone."** That is false whenever
-a cloud provider is configured — the receipt image goes to Anthropic, OpenAI,
-Google, Perplexity, or Microsoft. The listing says so explicitly. Stating it
-plainly reads as confidence and makes the Apple On-Device sentence that follows
-land harder; implying otherwise is an App Review risk.
-
-**Apple On-Device is the only unconditional "nothing leaves" path**, and it is
-named as a choice rather than a general property.
+**Cloud AI is switched off for 1.0** (`AppConstants.cloudAIEnabled = false`,
+2026-12-09), so receipts are only read on the iPhone and "nothing sent anywhere"
+is true. The one network call is the exchange-rate lookup (a date and currency
+codes). **If cloud AI is ever switched back on, this listing, the privacy policy
+and the App Privacy label must change first** — receipts would then go to the
+chosen provider.
 
 **iCloud wording is precise.** `LocalReceiptStore.excludeReceiptsFromBackup()`
 marks the receipt folders `isExcludedFromBackup` on every launch, so receipt
@@ -162,15 +153,14 @@ keeping — competitors lock data into their own formats.
 
 ## App Review notes (App Review Information → Notes)
 
-Paste below, replacing `<KEY>` with a **freshly created** Anthropic key that
-has a small spend limit. Revoke it once the app is approved. No sign-in is
-needed, so leave "Sign-in required" unticked.
+Paste below. No key is needed any more (cloud AI is off). No sign-in is needed,
+so leave "Sign-in required" unticked.
 
 ```
 Receipts4Tax keeps a searchable log of business expenses from receipt photos. No account or sign-in is needed.
 
 READING RECEIPTS
-On devices with Apple Intelligence, receipts are read on the device with no setup. Without it, the app reads the printed text on-device and marks the receipt for review; optionally use this temporary Claude key: Settings > Receipt Extraction > AI Provider: Claude > paste into "Anthropic API Key": <KEY>
+Receipts are read on the device by Apple Intelligence (iPhone 15 Pro or newer, Apple Intelligence on), with no setup, account or key. On devices without Apple Intelligence, the capture form is pre-filled from the receipt's printed text for the user to check and save; Settings > Reading Receipts explains this.
 With no receipts yet, "Try a Sample Receipt" on the first screen shows the whole flow without a camera.
 
 SHARE EXTENSION
@@ -180,7 +170,7 @@ SUBSCRIPTION (Receipts4Tax Pro, $7.99/year, auto-renewing)
 The first 25 receipts are free; the 26th opens the paywall. Directly: Settings > Subscription > "Subscribe — Unlimited Receipts". Restore Purchases is there and on the paywall, which links Terms of Use and Privacy Policy. Privacy Policy, Help & FAQ and Contact Support are also under Settings > Help & Privacy.
 
 NETWORK
-No server of ours. The app contacts only the AI provider the user configures (if any) and api.frankfurter.dev for exchange rates (a date and currency codes only).
+No server of ours and no third-party AI. The only network call is api.frankfurter.dev for exchange rates (a date and currency codes only).
 ```
 
 ## Still to produce
