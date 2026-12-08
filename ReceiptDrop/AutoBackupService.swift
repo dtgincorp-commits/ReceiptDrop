@@ -23,8 +23,7 @@ enum AutoBackupService {
     static func runIfDueOnForeground() {
         guard BackupSettings.isAutoBackupDue() else { return }
         Task.detached(priority: .utility) {
-            _ = try? ArchiveBackupService.buildFullBackup()
-            BackupSettings.lastBackupDate = Date()
+            runBackup()
         }
     }
 
@@ -39,10 +38,30 @@ enum AutoBackupService {
         let taskGuard = BackgroundTaskGuard()
         guard taskGuard.begin(name: "AutoBackup") else { return }
         Task.detached(priority: .utility) {
-            _ = try? ArchiveBackupService.buildFullBackup()
-            BackupSettings.lastBackupDate = Date()
+            runBackup()
             taskGuard.end()
         }
+    }
+
+    /// Builds one backup and stamps `lastBackupDate` only if it was actually
+    /// written. A failed backup (phone out of space, a file that can't be
+    /// read) used to be stamped too, so the next attempt waited a full week
+    /// with nothing saved and no warning; now the next open simply tries
+    /// again. "No receipts" counts as done: there is nothing to back up, and
+    /// retrying on every open would only repeat the same empty answer.
+    /// Returns whether the date was stamped.
+    @discardableResult
+    static func runBackup(build: () throws -> URL = ArchiveBackupService.buildFullBackup,
+                          now: Date = Date()) -> Bool {
+        do {
+            _ = try build()
+        } catch ArchiveBackupError.noReceipts {
+            // Nothing to back up — not a failure.
+        } catch {
+            return false
+        }
+        BackupSettings.lastBackupDate = now
+        return true
     }
 }
 
