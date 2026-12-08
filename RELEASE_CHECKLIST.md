@@ -265,6 +265,15 @@ Owner: **Neeraj (Admin)**. Draft copy is in `APP_STORE_LISTING.md`.
   a Duplicate / Archive & Backup. 639 tests pass. Archive checked (no StoreKit
   file, no DEBUG menus). ☑ uploaded 2026-12-08. Next: ☐ add to DTG Internal +
   DTG Public Beta, ☐ testers update. Submit (6) or later.
+- ◐ **2026-12-09: TestFlight build 1.0.1 (7)** from `audit/pre-release-fixes`
+  (`f4af3c5`, supersedes (6)) — **Apple-only reading**: cloud AI providers
+  switched off (`AppConstants.cloudAIEnabled = false`, code kept); older iPhones
+  told what to expect (first run + Settings) and their form pre-filled by the
+  country-aware reader (eval: amount 55%→68%, India 38%→68%); failed-backup
+  retry; Receipts4Tax wording; camera text; privacy manifests declare no
+  collected data. 648 tests pass. ☑ uploaded. Next: ☐ paste new privacy text
+  into Wix, ☐ App Privacy → Data Not Collected, ☐ new review notes (no key),
+  ☐ new description, ☐ add (7) to groups, ☐ submit (7).
 - ☑ 2026-12-08: privacy page https://www.dtgincorp.com/privacy updated (Wix);
   support page https://www.dtgincorp.com/receipts4tax-support created.
   ☐ Support URL in the 1.0.1 version page still says /support — change it.
