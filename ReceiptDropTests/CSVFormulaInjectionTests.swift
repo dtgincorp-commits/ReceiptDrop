@@ -50,4 +50,11 @@ final class SupportLinkTests: XCTestCase {
         XCTAssertTrue(url.absoluteString.hasPrefix("mailto:\(AppConstants.supportEmail)?subject="), url.absoluteString)
         XCTAssertTrue(url.absoluteString.contains("Receipts4Tax"))
     }
+
+    func testHelpLinkPointsAtTheHostedSupportPage() throws {
+        let url = try XCTUnwrap(URL(string: AppConstants.supportPageURL))
+        XCTAssertEqual(url.scheme, "https")
+        XCTAssertEqual(url.host, "www.dtgincorp.com")
+        XCTAssertEqual(url.path, "/receipts4tax-support")
+    }
 }

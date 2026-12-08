@@ -388,6 +388,11 @@ struct SettingsView: View {
                             Label("Privacy Policy", systemImage: "hand.raised")
                         }
                     }
+                    if let help = URL(string: AppConstants.supportPageURL) {
+                        Link(destination: help) {
+                            Label("Help & FAQ", systemImage: "questionmark.circle")
+                        }
+                    }
                     if let support = Self.supportMailURL {
                         Link(destination: support) {
                             Label("Contact Support", systemImage: "envelope")

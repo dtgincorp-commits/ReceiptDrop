@@ -160,6 +160,11 @@ enum AppConstants {
     /// so it works even when the website doesn't.
     static let supportEmail = "dtgincorp@gmail.com"
 
+    /// The hosted Receipts4Tax support page (common questions + contact),
+    /// linked from Settings → Help & Privacy. Use the same URL in App Store
+    /// Connect's Support URL field.
+    static let supportPageURL = "https://www.dtgincorp.com/receipts4tax-support"
+
     /// CSV header row, written when a category's local log file is first created.
     /// Currency and the converted amount come last so every reader that
     /// picks columns by position (vendor 0 … receipt file 4) is unaffected.
