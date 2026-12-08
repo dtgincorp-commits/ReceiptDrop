@@ -273,7 +273,12 @@ Owner: **Neeraj (Admin)**. Draft copy is in `APP_STORE_LISTING.md`.
   retry; Receipts4Tax wording; camera text; privacy manifests declare no
   collected data. 648 tests pass. ☑ uploaded. Next: ☐ paste new privacy text
   into Wix, ☐ App Privacy → Data Not Collected, ☐ new review notes (no key),
-  ☐ new description, ☐ add (7) to groups, ☐ submit (7).
+  ☐ new description, ☐ add (7) to groups, ☐ submit (7). ☑ Wix privacy text pasted.
+- ◐ **2026-12-09: TestFlight build 1.0.1 (8)** (`e7b1bc3`, supersedes (7)) —
+  redesigned Settings: Receipts first, General (currency/text/appearance),
+  Help & Privacy, then one Subscription & Data group at the bottom; iOS-style
+  icon rows. Review notes updated to the new names. 648 tests pass.
+  ☑ uploaded. Next: ☐ add (8) to groups, ☐ submit **(8)** (not 7).
 - ☑ 2026-12-08: privacy page https://www.dtgincorp.com/privacy updated (Wix);
   support page https://www.dtgincorp.com/receipts4tax-support created.
   ☐ Support URL in the 1.0.1 version page still says /support — change it.
