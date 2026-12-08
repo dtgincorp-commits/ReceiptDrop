@@ -240,11 +240,6 @@ struct SettingsView: View {
                         Label("Categories", systemImage: "folder.badge.gearshape")
                     }
                     NavigationLink {
-                        ArchiveBackupView()
-                    } label: {
-                        Label("Archive & Backup", systemImage: "archivebox")
-                    }
-                    NavigationLink {
                         RecentlyDeletedView()
                     } label: {
                         Label("Recently Deleted", systemImage: "trash")
@@ -256,6 +251,15 @@ struct SettingsView: View {
                     } label: {
                         Label("Marked Not a Duplicate", systemImage: "eye.slash")
                     }
+                    NavigationLink {
+                        ArchiveBackupView()
+                    } label: {
+                        Label("Archive & Backup", systemImage: "archivebox")
+                    }
+                } header: {
+                    Text("Receipts")
+                } footer: {
+                    Text("Organize your folders, restore deleted receipts or dismissed duplicate warnings, and back everything up.")
                 }
 
                 #if DEBUG
