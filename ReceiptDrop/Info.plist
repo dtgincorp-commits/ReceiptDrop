@@ -40,7 +40,7 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Used to take a photo of a receipt to submit.</string>
+	<string>Receipts4Tax uses the camera to photograph receipts and bills you want to keep for your expense records.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>processing</string>

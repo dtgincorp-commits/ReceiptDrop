@@ -356,7 +356,7 @@ struct SettingsView: View {
                         }
                     }
                 } footer: {
-                    Text("Your home currency. Scanned receipts keep the currency printed on them (₹, €, …). Abroad, if a receipt doesn't show one, ReceiptDrop asks. Totals convert other currencies into this one at the rate on each receipt's date, using European Central Bank rates (only the date and currency codes are sent). Automatic follows your iPhone's Region setting.")
+                    Text("Your home currency. Scanned receipts keep the currency printed on them (₹, €, …). Abroad, if a receipt doesn't show one, Receipts4Tax asks. Totals convert other currencies into this one at the rate on each receipt's date, using European Central Bank rates (only the date and currency codes are sent). Automatic follows your iPhone's Region setting.")
                 }
 
                 Section {

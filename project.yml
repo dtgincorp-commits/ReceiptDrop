@@ -118,7 +118,7 @@ targets:
           - processing
         BGTaskSchedulerPermittedIdentifiers:
           - com.datatechnologygroup.receipts4tax.overnight
-        NSCameraUsageDescription: Used to take a photo of a receipt to submit.
+        NSCameraUsageDescription: "Receipts4Tax uses the camera to photograph receipts and bills you want to keep for your expense records."
         # Exposes Documents/Receipts in the Files app under "On My iPhone > ReceiptDrop".
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

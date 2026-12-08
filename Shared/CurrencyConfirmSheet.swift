@@ -28,7 +28,7 @@ struct CurrencyConfirmSheet: View {
 
     private var message: String {
         let place = country.map { " You appear to be in \(TravelCurrency.countryName($0))." } ?? ""
-        return "It doesn't clearly show one, so ReceiptDrop guessed.\(place)"
+        return "It doesn't clearly show one, so Receipts4Tax guessed.\(place)"
     }
 
     private var amountLine: String {

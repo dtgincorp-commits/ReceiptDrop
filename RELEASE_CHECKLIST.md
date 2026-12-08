@@ -96,7 +96,7 @@ Owner: **Neeraj (Admin)**. Draft copy is in `APP_STORE_LISTING.md`.
   (`TARGETED_DEVICE_FAMILY: "1,2"`).
 - ☑ **App icon** at store resolution (`icon-1024.png`).
 - ☐ **Age rating** questionnaire (App Information → Age Rating) — expect 4+.
-- ☐ **Support URL:** `https://www.dtgincorp.com/support`.
+- ☐ **Support URL:** `https://www.dtgincorp.com/receipts4tax-support` (changed 2026-12-08; /support is the company sales form).
 
 ## Phase 2 — Compliance & privacy
 

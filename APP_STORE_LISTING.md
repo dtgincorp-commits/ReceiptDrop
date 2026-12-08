@@ -154,9 +154,9 @@ keeping — competitors lock data into their own formats.
 
 ## Other App Store Connect fields
 
-- **Support URL:** https://www.dtgincorp.com/support
+- **Support URL:** https://www.dtgincorp.com/receipts4tax-support (Wix page; dtgincorp.com/support is the company sales form — don't use it)
 - **Marketing URL (optional):** https://www.dtgincorp.com
-- **Privacy Policy URL:** https://www.dtgincorp.com/privacy (live; PRIVACY.md is its text)
+- **Privacy Policy URL:** https://www.dtgincorp.com/privacy (live, updated 2026-12-08; its text is docs/site/wix-paste/1-PRIVACY-paste-into-wix.txt — PRIVACY.md is the older Aug 18 version)
 - **Copyright:** © 2026 DATA TECHNOLOGY GROUP INC.
 - **Category:** Finance (secondary: Productivity)
 
@@ -167,18 +167,20 @@ has a small spend limit. Revoke it once the app is approved. No sign-in is
 needed, so leave "Sign-in required" unticked.
 
 ```
-Receipts4Tax reads receipt photos with AI and keeps a running, searchable log of business expenses. No account or sign-in is needed.
+Receipts4Tax keeps a searchable log of business expenses from receipt photos. No account or sign-in is needed.
 
 READING RECEIPTS
-On devices with Apple Intelligence the app reads receipts on the device, with no key. If your device lacks Apple Intelligence, please use this temporary Claude API key:
-1. Settings > Receipt Extraction > AI Provider: choose Claude.
-2. Paste into "Anthropic API Key": <KEY>
-3. Back on Receipts, tap + and scan or pick any receipt. With no receipts yet, "Try a Sample Receipt" on the first screen shows the full flow without a camera.
+On devices with Apple Intelligence, receipts are read on the device with no setup. Without it, the app reads the printed text on-device and marks the receipt for review; optionally use this temporary Claude key: Settings > Receipt Extraction > AI Provider: Claude > paste into "Anthropic API Key": <KEY>
+With no receipts yet, "Try a Sample Receipt" on the first screen shows the whole flow without a camera.
+
+SHARE EXTENSION
+In Photos (or Files/Mail), open any receipt image or PDF > Share > Receipts4Tax > choose a category > Save. Open the app: the receipt appears under Receipts. Up to 20 items can be shared at once.
 
 SUBSCRIPTION (Receipts4Tax Pro, $7.99/year, auto-renewing)
-The first 25 receipts are free. Adding a 26th opens the paywall. To reach it directly: Settings > Subscription > "Subscribe — Unlimited Receipts". Restore Purchases is in Settings > Subscription and on the paywall, which also links the Terms of Use and Privacy Policy.
+The first 25 receipts are free; the 26th opens the paywall. Directly: Settings > Subscription > "Subscribe — Unlimited Receipts". Restore Purchases is there and on the paywall, which links Terms of Use and Privacy Policy. Privacy Policy, Help & FAQ and Contact Support are also under Settings > Help & Privacy.
 
-Receipt images stay on the device. Only what is sent for reading goes to the AI provider the user picks.
+NETWORK
+No server of ours. The app contacts only the AI provider the user configures (if any) and api.frankfurter.dev for exchange rates (a date and currency codes only).
 ```
 
 ## Still to produce
