@@ -259,6 +259,12 @@ Owner: **Neeraj (Admin)**. Draft copy is in `APP_STORE_LISTING.md`.
   (checked: no StoreKit file, no test stub). ☑ uploaded 2026-12-08 via
   `xcodebuild -exportArchive`. Next: ☐ add to DTG Internal + DTG Public Beta
   with a What to Test note, ☐ testers update. Submit (5) or later, not (4).
+- ◐ **2026-12-08: TestFlight build 1.0.1 (6)** from `audit/pre-release-fixes`
+  (`1ea3c63`, supersedes (5) — skip (5)): adds Help & FAQ link to the support
+  page, and a "Receipts" heading over Categories / Recently Deleted / Marked Not
+  a Duplicate / Archive & Backup. 639 tests pass. Archive checked (no StoreKit
+  file, no DEBUG menus). ☑ uploaded 2026-12-08. Next: ☐ add to DTG Internal +
+  DTG Public Beta, ☐ testers update. Submit (6) or later.
 - ☑ 2026-12-08: privacy page https://www.dtgincorp.com/privacy updated (Wix);
   support page https://www.dtgincorp.com/receipts4tax-support created.
   ☐ Support URL in the 1.0.1 version page still says /support — change it.
