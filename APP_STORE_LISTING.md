@@ -68,8 +68,8 @@ awkward case where one copy includes the tip and one doesn't — and for Zelle,
 Venmo, and PayPal screenshots, it checks the payment reference number.
 
 WORKS OFFLINE
-Airplane mode, dead zone, no signal — capture and save anyway. Offline Mode
-blocks cloud AI entirely if you want a hard guarantee.
+Airplane mode, dead zone, no signal — capture, read and save anyway. Receipts
+are read on your iPhone, so no connection is needed.
 
 YOUR DATA, YOUR CONTROL
 Receipt images are stored on your iPhone and excluded from iCloud and device
