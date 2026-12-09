@@ -393,3 +393,17 @@ App Store Connect gotchas hit on 2026-09-29, so they are not rediscovered:
   ratio). Next time, generate the iPhone set on the iPhone 17 Pro simulator.
 - **App Store Connect blocks uploads from ~/Desktop for Claude in Chrome**:
   copy files into the session scratchpad first, then upload from there.
+
+
+## While 1.0.1 (8) is in review — your to-do (noted 2026-12-09)
+
+Optional, any time:
+- ☐ TestFlight → 1.0.2 (9) → Groups + → **DTG Internal only** (not Public Beta). Update on phone, try Settings search ("dark", "backup").
+- ☐ Ask a tester with iPhone 15 or older: Settings → Receipt Reading should say "Printed text" with the "doesn't support Apple Intelligence" note.
+
+When Apple emails:
+- ☐ Approved / "Pending Developer Release" → 1.0.1 page → **Release This Version**.
+- ☐ Rejected or a question → don't reply yet; bring the message to Claude.
+
+After 1.0.1 is live:
+- ☐ Submit 1.0.2 (9) (Settings search) as the first update.
