@@ -278,7 +278,11 @@ Owner: **Neeraj (Admin)**. Draft copy is in `APP_STORE_LISTING.md`.
   redesigned Settings: Receipts first, General (currency/text/appearance),
   Help & Privacy, then one Subscription & Data group at the bottom; iOS-style
   icon rows. Review notes updated to the new names. 648 tests pass.
-  ☑ uploaded. Next: ☐ add (8) to groups, ☐ submit **(8)** (not 7).
+  ☑ uploaded, ☑ in DTG Internal + DTG Public Beta, ☑ checked on phone,
+  ☑ description/notes/privacy/age rating/manual release set. ☐ Submit (8).
+- ◐ **2026-12-09: TestFlight build 1.0.2 (9)** (`b6c390c`) — Settings search.
+  Uploaded for testing only; **not** submitted. Decision: ship 1.0.1 (8) first,
+  then 1.0.2 as a follow-up update.
 - ☑ 2026-12-08: privacy page https://www.dtgincorp.com/privacy updated (Wix);
   support page https://www.dtgincorp.com/receipts4tax-support created.
   ☐ Support URL in the 1.0.1 version page still says /support — change it.
