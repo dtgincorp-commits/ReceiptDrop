@@ -21,6 +21,8 @@ struct SettingsView: View {
     /// Long-form text moved out of the section footers — see
     /// `SettingsInfoLink`. Footers keep one sentence; the detail lives here.
     @State private var infoTopic: SettingsInfoTopic?
+    /// The search field under the title; empty shows the normal page.
+    @State private var searchText = ""
     // Same App Group store + key ContentView reads, so this picker and the
     // app-wide override it controls always agree — SwiftUI's @AppStorage
     // updates live across both without any extra plumbing.
@@ -66,6 +68,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if searchQuery.isEmpty {
                 receiptsSection
 
                 // Cloud AI setup (provider, mode, keys). Switched off for 1.0
@@ -298,27 +301,9 @@ struct SettingsView: View {
                 // One "General" group in the iOS Settings style: each row an
                 // icon, a name and its current value, changed from a menu.
                 Section {
-                    Picker(selection: $appCurrency) {
-                        ForEach(AppCurrency.allCases) { currency in
-                            Text(currency.displayName).tag(currency)
-                        }
-                    } label: {
-                        SettingsRowLabel("Home Currency", systemImage: "dollarsign", tint: .green)
-                    }
-                    Picker(selection: $appTextSize) {
-                        ForEach(AppTextSize.allCases) { size in
-                            Text(size.displayName).tag(size)
-                        }
-                    } label: {
-                        SettingsRowLabel("Text Size", systemImage: "textformat.size", tint: .blue)
-                    }
-                    Picker(selection: $appAppearance) {
-                        ForEach(AppAppearance.allCases) { appearance in
-                            Text(appearance.displayName).tag(appearance)
-                        }
-                    } label: {
-                        SettingsRowLabel("Appearance", systemImage: "circle.lefthalf.filled", tint: .indigo)
-                    }
+                    row(.currency)
+                    row(.textSize)
+                    row(.appearance)
                 } header: {
                     Text("General")
                 } footer: {
@@ -330,21 +315,9 @@ struct SettingsView: View {
                 // privacy policy is in the app, and users need a way to ask
                 // for help or for their data to be deleted.
                 Section {
-                    if let help = URL(string: AppConstants.supportPageURL) {
-                        Link(destination: help) {
-                            SettingsRowLabel("Help & FAQ", systemImage: "questionmark", tint: .blue, external: true)
-                        }
-                    }
-                    if let support = Self.supportMailURL {
-                        Link(destination: support) {
-                            SettingsRowLabel("Contact Support", systemImage: "envelope.fill", tint: .teal, external: true)
-                        }
-                    }
-                    if let privacy = URL(string: AppConstants.privacyPolicyURL) {
-                        Link(destination: privacy) {
-                            SettingsRowLabel("Privacy Policy", systemImage: "hand.raised.fill", tint: .gray, external: true)
-                        }
-                    }
+                    row(.help)
+                    row(.contact)
+                    row(.privacy)
                 } header: {
                     Text("Help & Privacy")
                 }
@@ -362,8 +335,14 @@ struct SettingsView: View {
                         .multilineTextAlignment(.center)
                         .textSelection(.enabled)
                 }
+                } else {
+                    searchResults
+                }
             }
             .navigationTitle("Settings")
+            // Always visible under the title, the way iOS Settings shows it.
+            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: "Search")
             .sheet(isPresented: $showConnectAI) {
                 ConnectAIView {
                     showConnectAI = false
@@ -383,46 +362,11 @@ struct SettingsView: View {
     /// people come to Settings for.
     private var receiptsSection: some View {
         Section {
-            NavigationLink {
-                CategoriesView(onShowReceipts: { category in
-                    receiptsNavigator.showReceipts(filteredTo: category)
-                })
-            } label: {
-                SettingsRowLabel("Categories", systemImage: "folder.fill", tint: .blue)
-            }
-            NavigationLink {
-                ArchiveBackupView()
-            } label: {
-                SettingsRowLabel("Archive & Backup", systemImage: "archivebox.fill", tint: .orange)
-            }
-            NavigationLink {
-                RecentlyDeletedView()
-            } label: {
-                SettingsRowLabel("Recently Deleted", systemImage: "trash.fill", tint: .red)
-            }
-            // Reachable even when no duplicates are flagged (the
-            // Receipts screen's duplicates chip only shows then).
-            NavigationLink {
-                DismissedDuplicatesView()
-            } label: {
-                SettingsRowLabel("Marked Not a Duplicate", systemImage: "eye.slash.fill", tint: .gray)
-            }
-            Button {
-                classifyUnclassified()
-            } label: {
-                HStack {
-                    SettingsRowLabel("Classify Untyped Receipts", systemImage: "tag.fill", tint: .purple)
-                    Spacer()
-                    if isClassifying { ProgressView().accessibilityLabel("Classifying receipts") }
-                }
-            }
-            .disabled(isClassifying)
-            if let classifyMessage {
-                Text(classifyMessage).font(.caption).foregroundStyle(.secondary)
-            }
-            if let classifyError {
-                Text(classifyError).font(.caption).foregroundStyle(.red)
-            }
+            row(.categories)
+            row(.backup)
+            row(.recentlyDeleted)
+            row(.notDuplicate)
+            row(.classify)
         } header: {
             Text("Receipts")
         } footer: {
@@ -438,53 +382,148 @@ struct SettingsView: View {
     @ViewBuilder
     private var subscriptionAndDataSection: some View {
         Section {
-            if ReceiptAllowance.isGrandfathered {
-                LabeledContent {
-                    Text("Unlimited · Early user")
-                } label: {
-                    SettingsRowLabel("Plan", systemImage: "heart.fill", tint: .pink)
-                }
-            } else if subscriptionService.isSubscribed {
-                LabeledContent {
-                    Text(ReceiptAllowance.cachedExpiry.map {
-                        "Pro · Renews \($0.formatted(date: .abbreviated, time: .omitted))"
-                    } ?? "Receipts4Tax Pro")
-                } label: {
-                    SettingsRowLabel("Plan", systemImage: "checkmark.seal.fill", tint: .green)
-                }
-                Button {
-                    openSubscriptionManagement()
-                } label: {
-                    SettingsRowLabel("Manage Subscription", systemImage: "creditcard.fill", tint: .blue, external: true)
-                }
-            } else {
-                let used = ReceiptAllowance.used
-                let limit = AppConstants.freeReceiptLimit
-                VStack(alignment: .leading, spacing: 8) {
-                    LabeledContent {
-                        Text("\(min(used, limit)) of \(limit) free receipts")
-                    } label: {
-                        SettingsRowLabel("Plan", systemImage: "person.crop.circle.fill", tint: .gray)
-                    }
-                    // Capped at 1.0 rather than letting `used` (which can
-                    // exceed `limit` transiently via the pending-queue count
-                    // — see `ReceiptAllowance.used`) overshoot the bar.
-                    ProgressView(value: min(Double(used) / Double(limit), 1.0))
-                        .tint(Theme.actionBlue)
-                }
-                Button {
-                    showPaywall = true
-                } label: {
-                    SettingsRowLabel("Subscribe — Unlimited Receipts", systemImage: "infinity", tint: .blue,
-                                     titleColor: Theme.actionBlue)
+            row(.plan)
+            row(.subscribe)
+            row(.manageSubscription)
+            row(.restore)
+            row(.reading)
+            if !AppConstants.cloudAIEnabled {
+                readingStatusRows
+            }
+            row(.storage)
+            row(.aboutData)
+        } header: {
+            Text("Subscription & Data")
+        } footer: {
+            Text(AppConstants.cloudAIEnabled
+                 ? "Receipt images are stored on this iPhone, and automatic backups keep them recoverable if you lose it."
+                 : "Receipts are read and stored on this iPhone. Nothing is sent anywhere, and automatic backups keep them recoverable if you lose it.")
+        }
+    }
+
+    // MARK: - Search
+
+    private var searchQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Rows that exist for this user right now — Subscribe only on the free
+    /// plan, Manage only when subscribed — so search never offers a row the
+    /// page itself wouldn't show.
+    private var availableRows: [SettingsSearchRow] {
+        SettingsSearchRow.allCases.filter { id in
+            switch id {
+            case .subscribe: return !ReceiptAllowance.isGrandfathered && !subscriptionService.isSubscribed
+            case .manageSubscription: return !ReceiptAllowance.isGrandfathered && subscriptionService.isSubscribed
+            default: return true
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var searchResults: some View {
+        let matches = SettingsSearchRow.matching(searchQuery, in: availableRows)
+        if matches.isEmpty {
+            Section {
+                Text("No results for \u{201C}\(searchQuery)\u{201D}")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+        } else {
+            Section {
+                ForEach(matches) { id in
+                    row(id)
                 }
             }
+        }
+    }
 
+    /// Every Settings row, built once and used both on the page and in
+    /// search results, so the two can never drift apart.
+    @ViewBuilder
+    private func row(_ id: SettingsSearchRow) -> some View {
+        switch id {
+        case .categories:
+            NavigationLink {
+                CategoriesView(onShowReceipts: { category in
+                    receiptsNavigator.showReceipts(filteredTo: category)
+                })
+            } label: { id.label }
+        case .backup:
+            NavigationLink { ArchiveBackupView() } label: { id.label }
+        case .recentlyDeleted:
+            NavigationLink { RecentlyDeletedView() } label: { id.label }
+        case .notDuplicate:
+            // Reachable even when no duplicates are flagged (the
+            // Receipts screen's duplicates chip only shows then).
+            NavigationLink { DismissedDuplicatesView() } label: { id.label }
+        case .classify:
+            Button {
+                classifyUnclassified()
+            } label: {
+                HStack {
+                    id.label
+                    Spacer()
+                    if isClassifying { ProgressView().accessibilityLabel("Classifying receipts") }
+                }
+            }
+            .disabled(isClassifying)
+            if let classifyMessage {
+                Text(classifyMessage).font(.caption).foregroundStyle(.secondary)
+            }
+            if let classifyError {
+                Text(classifyError).font(.caption).foregroundStyle(.red)
+            }
+        case .currency:
+            Picker(selection: $appCurrency) {
+                ForEach(AppCurrency.allCases) { currency in
+                    Text(currency.displayName).tag(currency)
+                }
+            } label: { id.label }
+        case .textSize:
+            Picker(selection: $appTextSize) {
+                ForEach(AppTextSize.allCases) { size in
+                    Text(size.displayName).tag(size)
+                }
+            } label: { id.label }
+        case .appearance:
+            Picker(selection: $appAppearance) {
+                ForEach(AppAppearance.allCases) { appearance in
+                    Text(appearance.displayName).tag(appearance)
+                }
+            } label: { id.label }
+        case .help:
+            if let help = URL(string: AppConstants.supportPageURL) {
+                Link(destination: help) { id.label }
+            }
+        case .contact:
+            if let support = Self.supportMailURL {
+                Link(destination: support) { id.label }
+            }
+        case .privacy:
+            if let privacy = URL(string: AppConstants.privacyPolicyURL) {
+                Link(destination: privacy) { id.label }
+            }
+        case .plan:
+            planRow
+        case .subscribe:
+            if !ReceiptAllowance.isGrandfathered && !subscriptionService.isSubscribed {
+                Button {
+                    showPaywall = true
+                } label: { id.label }
+            }
+        case .manageSubscription:
+            if !ReceiptAllowance.isGrandfathered && subscriptionService.isSubscribed {
+                Button {
+                    openSubscriptionManagement()
+                } label: { id.label }
+            }
+        case .restore:
             Button {
                 restore()
             } label: {
                 HStack {
-                    SettingsRowLabel("Restore Purchases", systemImage: "arrow.clockwise", tint: .gray)
+                    id.label
                     Spacer()
                     if restoreInFlight { ProgressView() }
                 }
@@ -495,22 +534,16 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-
+        case .reading:
             LabeledContent {
                 Text(AppConstants.cloudAIEnabled ? selectedProvider.displayName
                      : AppleIntelligenceSupport.deviceCannotRun ? "Printed text" : "Apple Intelligence")
-            } label: {
-                SettingsRowLabel("Receipt Reading", systemImage: "text.viewfinder", tint: .indigo)
-            }
-            if !AppConstants.cloudAIEnabled {
-                readingStatusRows
-            }
+            } label: { id.label }
+        case .storage:
             LabeledContent {
                 Text("This iPhone")
-            } label: {
-                SettingsRowLabel("Storage", systemImage: "internaldrive.fill", tint: .gray)
-            }
-
+            } label: { id.label }
+        case .aboutData:
             Button {
                 infoTopic = SettingsInfoTopic(
                     title: "Your Data",
@@ -518,7 +551,7 @@ struct SettingsView: View {
                            ? Self.readingDetailNoAI : Self.readingDetail) + "\n\n" + Self.storageDetail)
             } label: {
                 HStack {
-                    SettingsRowLabel("About Your Data", systemImage: "info", tint: .blue)
+                    id.label
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
@@ -526,12 +559,43 @@ struct SettingsView: View {
                         .accessibilityHidden(true)
                 }
             }
-        } header: {
-            Text("Subscription & Data")
-        } footer: {
-            Text(AppConstants.cloudAIEnabled
-                 ? "Receipt images are stored on this iPhone, and automatic backups keep them recoverable if you lose it."
-                 : "Receipts are read and stored on this iPhone. Nothing is sent anywhere, and automatic backups keep them recoverable if you lose it.")
+        }
+    }
+
+    /// Three plan states, matched to `ReceiptAllowance`: grandfathered (no
+    /// upsell), subscribed (renewal date), or free (the count and a bar, so
+    /// "18 of 25" is visible before the wall).
+    @ViewBuilder
+    private var planRow: some View {
+        if ReceiptAllowance.isGrandfathered {
+            LabeledContent {
+                Text("Unlimited · Early user")
+            } label: {
+                SettingsRowLabel("Plan", systemImage: "heart.fill", tint: .pink)
+            }
+        } else if subscriptionService.isSubscribed {
+            LabeledContent {
+                Text(ReceiptAllowance.cachedExpiry.map {
+                    "Pro · Renews \($0.formatted(date: .abbreviated, time: .omitted))"
+                } ?? "Receipts4Tax Pro")
+            } label: {
+                SettingsRowLabel("Plan", systemImage: "checkmark.seal.fill", tint: .green)
+            }
+        } else {
+            let used = ReceiptAllowance.used
+            let limit = AppConstants.freeReceiptLimit
+            VStack(alignment: .leading, spacing: 8) {
+                LabeledContent {
+                    Text("\(min(used, limit)) of \(limit) free receipts")
+                } label: {
+                    SettingsRowLabel("Plan", systemImage: "person.crop.circle.fill", tint: .gray)
+                }
+                // Capped at 1.0 rather than letting `used` (which can
+                // exceed `limit` transiently via the pending-queue count
+                // — see `ReceiptAllowance.used`) overshoot the bar.
+                ProgressView(value: min(Double(used) / Double(limit), 1.0))
+                    .tint(Theme.actionBlue)
+            }
         }
     }
 
