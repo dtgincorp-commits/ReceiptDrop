@@ -527,3 +527,27 @@ extension SecurityFixTests {
         XCTAssertEqual(after, before)
     }
 }
+
+// MARK: F12
+
+extension SecurityFixTests {
+    /// Atomic writes must not change what is saved, where, or its backup
+    /// exclusion — only how it gets there.
+    func testF12_savedPhotoIsCompleteAndStillExcludedFromBackup() async throws {
+        let data = photo(mark: 11)
+        let entry = try await SubmissionPipeline().run(data: data, kind: .image, category: category)
+        var url = try XCTUnwrap(LocalReceiptStore.existingFileURL(category: category, filename: entry.receiptLink))
+        let onDisk = try Data(contentsOf: url)
+        XCTAssertEqual(onDisk, ReceiptFileHash.storedRepresentation(of: data, kind: .image), "exact bytes")
+        XCTAssertEqual(ReceiptFileHash.hash(of: onDisk), entry.fileHash, "duplicate-check hash matches the file")
+        LocalReceiptStore.excludeReceiptsFromBackup()
+        url.removeAllCachedResourceValues()
+        // Exclusion is set on the Receipts root folder and covers everything inside it.
+        var root = url
+        while root.lastPathComponent != "Receipts" { root.deleteLastPathComponent() }
+        XCTAssertEqual(try root.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path)
+            .filter { $0.contains(".tmp") || $0.hasPrefix(".dat") }
+        XCTAssertTrue(leftovers.isEmpty, "no temporary files left behind: \(leftovers)")
+    }
+}

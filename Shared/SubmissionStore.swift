@@ -211,7 +211,7 @@ enum SubmissionStore {
             // Every time, not just at launch: the share extension parks
             // receipts here too, and the folder can be recreated mid-session.
             excludeFolderFromBackup()
-            try? data.write(to: url)
+            try? data.write(to: url, options: .atomic) // never a half-written file
         }
         return filename
     }

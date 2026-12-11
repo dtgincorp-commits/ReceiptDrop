@@ -30,7 +30,9 @@ enum LocalReceiptStore {
         let folder = try spoolCategoryFolder(category)
         let name = fileName(category: category, kind: kind)
         let stored = ReceiptFileHash.storedRepresentation(of: data, kind: kind)
-        try stored.write(to: folder.appendingPathComponent(name))
+        // Atomic: written to a temporary file, then moved into place, so a
+        // crash or jetsam mid-write can't leave a half-written photo.
+        try stored.write(to: folder.appendingPathComponent(name), options: .atomic)
         return name
     }
 
