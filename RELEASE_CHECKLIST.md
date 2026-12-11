@@ -418,3 +418,16 @@ group with icons.
   Type menu; Settings → Archive & Backup → Remind Me shows the reminder only
   when a backup is overdue.
 - After 1.0.1 is live: submit **1.0.2 (10)**, not (9), as the first update.
+
+## 1.0.1 withdrawn; 1.0.2 (11) uploaded — 2026-12-11
+
+Owner chose to remove 1.0.1 (8) from review and ship the security fixes in the
+first release instead. 1.0.2 (11) (`61bb497`, supersedes (10)) adds: Restore
+refuses a tampered backup (names with ".." or starting "/"), and a cover hides
+receipts in the app switcher. 661 unit tests pass (SubscriptionPurchaseTests
+skipped: they hang on the "ReceiptDrop Test" simulator).
+- ☐ App Store Connect → 1.0.1 page → **Remove from Review** (status becomes Developer Rejected).
+- ☐ App Information → answer the new age-rating questions: location sharing No, dating No.
+- ☐ TestFlight → 1.0.2 (11) → DTG Internal; test on phone (Type menu, app switcher, Settings search).
+- ☐ On the version page, change the version number 1.0.1 → **1.0.2**, select build **(11)**, Add for Review → Submit.
+  If the version number can't be changed, ask Claude for a 1.0.1 build instead.
