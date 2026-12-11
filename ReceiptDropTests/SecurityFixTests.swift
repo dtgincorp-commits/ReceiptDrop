@@ -332,3 +332,33 @@ final class CategoryNameTests: XCTestCase {
         XCTAssertEqual(CategoryStore.shared.categories, before, "no category added")
     }
 }
+
+// MARK: F7
+
+final class CSVCarriageReturnTests: XCTestCase {
+    private let category = "SecFixCSV_\(UUID().uuidString.prefix(6))"
+
+    override func tearDownWithError() throws {
+        let fm = FileManager.default
+        for root in [fm.urls(for: .documentDirectory, in: .userDomainMask).first,
+                     fm.containerURL(forSecurityApplicationGroupIdentifier: AppConstants.appGroupID)] {
+            if let root { try? fm.removeItem(at: root.appendingPathComponent("Receipts").appendingPathComponent(category)) }
+        }
+    }
+
+    func testF7_carriageReturnIsQuoted() {
+        XCTAssertEqual(LocalReceiptStore.csvField("line1\rline2"), "\"line1\rline2\"")
+        XCTAssertEqual(LocalReceiptStore.csvField("plain"), "plain", "ordinary text unchanged")
+        XCTAssertEqual(LocalReceiptStore.csvField("a,b"), "\"a,b\"", "commas as before")
+        XCTAssertEqual(LocalReceiptStore.csvField("=1+1"), "'=1+1", "formula guard as before")
+    }
+
+    func testF7_rowWithCarriageReturnReadsBackIntact() throws {
+        try LocalReceiptStore.restoreRow(["Vendor line1\rline2", "2026-12-01", "5.00", "note\rmore", "f.jpg", "2026-12-01"],
+                                         category: category)
+        let fields = try XCTUnwrap(LocalReceiptStore.rowFields(
+            category: category, vendor: "Vendor line1\rline2", workDate: "2026-12-01", amount: "5.00", receiptFilename: "f.jpg"))
+        XCTAssertEqual(fields[0], "Vendor line1\rline2")
+        XCTAssertEqual(fields[3], "note\rmore")
+    }
+}

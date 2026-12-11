@@ -916,14 +916,16 @@ enum LocalReceiptStore {
         }
     }
 
-    /// RFC 4180 escaping: quote any field containing a comma, quote, or newline.
+    /// RFC 4180 escaping: quote any field containing a comma, quote, or line
+    /// break. A carriage return counts: unquoted, Excel and Numbers end the
+    /// row there and shift the rest of it into a new one.
     private static func csvRow(_ fields: [String]) -> String {
         fields.map(csvField).joined(separator: ",") + "\n"
     }
 
-    private static func csvField(_ value: String) -> String {
+    static func csvField(_ value: String) -> String {
         let value = formulaSafe(value)
-        if value.contains(",") || value.contains("\"") || value.contains("\n") {
+        if value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r") {
             return "\"\(value.replacingOccurrences(of: "\"", with: "\"\""))\""
         }
         return value
