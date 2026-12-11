@@ -95,3 +95,11 @@ Update this file whenever an item changes, the same way as `RELEASE_CHECKLIST.md
 - 2026-12-08: pre-release audit (`docs/AUDIT_2026-12-08.md`, OWASP MASVS): CSV injection fixed; L1–L3 opened.
 - 2026-12-09: cloud AI switched off for 1.0; L1 and L2 only apply if it returns.
 - 2026-12-11: restore safety check and app-switcher cover (L3) done; secret scan of code, history and build (11) clean; this checklist created.
+- 2026-12-11: red-team review (proof-of-concept tests in untracked `security-tests/`). F1–F12 fixed on branch
+  `security/red-team-fixes`, one commit each with tests (`ReceiptDropTests/SecurityFixTests.swift`):
+  batch/Save-for-Later no longer drop same-day same-amount receipts (F1); queued photos excluded from backups (F2);
+  PDF bitmaps capped at 4 MP (F3); images over 12.6 MP shrunk before decoding (F4); zip-bomb backups refused (F5);
+  unsafe typed category names refused (F6); CSV quotes carriage returns (F7); cached subscription expires 16 days
+  after its date (F8); exchange rates bounded (F9); free count kept in the Keychain (F10); Restore unzips off the
+  main thread (F11); atomic photo writes (F12). 702 unit tests pass. Not yet in a build.
+  Still open: F13 password-protected backup export, F14 compile cloud AI out of Release builds.
