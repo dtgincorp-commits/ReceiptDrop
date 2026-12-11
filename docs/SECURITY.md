@@ -101,5 +101,5 @@ Update this file whenever an item changes, the same way as `RELEASE_CHECKLIST.md
   PDF bitmaps capped at 4 MP (F3); images over 12.6 MP shrunk before decoding (F4); zip-bomb backups refused (F5);
   unsafe typed category names refused (F6); CSV quotes carriage returns (F7); cached subscription expires 16 days
   after its date (F8); exchange rates bounded (F9); free count kept in the Keychain (F10); Restore unzips off the
-  main thread (F11); atomic photo writes (F12). 702 unit tests pass. Not yet in a build.
+  main thread (F11); atomic photo writes (F12). 702 unit tests pass. Shipped in build 1.0.2 (12) (`661283e`).
   Still open: F13 password-protected backup export, F14 compile cloud AI out of Release builds.
