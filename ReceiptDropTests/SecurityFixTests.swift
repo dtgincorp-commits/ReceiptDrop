@@ -362,3 +362,57 @@ final class CSVCarriageReturnTests: XCTestCase {
         XCTAssertEqual(fields[3], "note\rmore")
     }
 }
+
+// MARK: F8
+
+final class CachedSubscriptionTests: XCTestCase {
+    private let defaults = UserDefaults(suiteName: AppConstants.appGroupID)!
+    private let keys = [AppConstants.DefaultsKeys.isSubscribed, AppConstants.DefaultsKeys.subscriptionExpiry,
+                        AppConstants.DefaultsKeys.subscriptionGrandfathered, AppConstants.DefaultsKeys.entitlementCheckedAt]
+    private var saved: [Any?] = []
+
+    override func setUp() {
+        saved = keys.map { defaults.object(forKey: $0) }
+        defaults.set(false, forKey: AppConstants.DefaultsKeys.subscriptionGrandfathered)
+    }
+    override func tearDown() {
+        for (k, v) in zip(keys, saved) { v == nil ? defaults.removeObject(forKey: k) : defaults.set(v, forKey: k) }
+    }
+
+    private func cache(subscribed: Bool, expiresInDays days: Double?) {
+        ReceiptAllowance.updateEntitlementCache(isSubscribed: subscribed,
+                                                expiry: days.map { Date(timeIntervalSinceNow: $0 * 86_400) })
+    }
+
+    func testF8_activeSubscriptionUnlocks() {
+        cache(subscribed: true, expiresInDays: 200)
+        XCTAssertTrue(ReceiptAllowance.isUnlimited)
+    }
+
+    func testF8_justRenewedButAppNotOpenedStillUnlocks() {
+        cache(subscribed: true, expiresInDays: -3) // renewal due 3 days ago, cache not refreshed yet
+        XCTAssertTrue(ReceiptAllowance.isUnlimited, "grace period protects paying users")
+    }
+
+    func testF8_longExpiredCacheNoLongerUnlocks() {
+        cache(subscribed: true, expiresInDays: -400)
+        XCTAssertFalse(ReceiptAllowance.isUnlimited)
+    }
+
+    func testF8_cacheWithoutExpiryTrustedAsBefore() {
+        defaults.set(true, forKey: AppConstants.DefaultsKeys.isSubscribed)
+        defaults.removeObject(forKey: AppConstants.DefaultsKeys.subscriptionExpiry)
+        XCTAssertTrue(ReceiptAllowance.isUnlimited)
+    }
+
+    func testF8_grandfatheredUsersUnaffected() {
+        cache(subscribed: false, expiresInDays: nil)
+        defaults.set(true, forKey: AppConstants.DefaultsKeys.subscriptionGrandfathered)
+        XCTAssertTrue(ReceiptAllowance.isUnlimited)
+    }
+
+    func testF8_notSubscribedStaysLocked() {
+        cache(subscribed: false, expiresInDays: nil)
+        XCTAssertFalse(ReceiptAllowance.isUnlimited)
+    }
+}

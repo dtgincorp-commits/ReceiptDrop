@@ -18,7 +18,25 @@ enum ReceiptAllowance {
     /// counter, since neither of those numbers matters once this is true.
     static var isUnlimited: Bool {
         resolveGrandfatheringIfNeeded()
-        return isGrandfathered || cachedIsSubscribed
+        return isGrandfathered || cachedSubscriptionIsCurrent()
+    }
+
+    /// Days the cached subscription is still honoured after its expiry date.
+    /// The share extension can't ask StoreKit cheaply and relies on this
+    /// cache, which only the main app refreshes; a yearly renewal lands on
+    /// the expiry date, so a subscriber who shares receipts without opening
+    /// the app must not hit the paywall the moment it passes. 16 days is
+    /// Apple's longest billing grace period.
+    static let cachedExpiryGraceDays: Double = 16
+
+    /// The cached flag, but not forever: an expired subscription stops
+    /// unlocking once the grace period after its expiry has passed, even if
+    /// the main app hasn't been opened to refresh it. A cache with no expiry
+    /// date (never written by this app when subscribed) is trusted as before.
+    static func cachedSubscriptionIsCurrent(now: Date = Date()) -> Bool {
+        guard cachedIsSubscribed else { return false }
+        guard let expiry = cachedExpiry else { return true }
+        return expiry.addingTimeInterval(cachedExpiryGraceDays * 86_400) > now
     }
 
     /// Split out from `isUnlimited` for Settings, which needs to tell the
