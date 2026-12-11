@@ -48,6 +48,32 @@ final class CategoryStore: ObservableObject {
     /// Category" UI is the one place the return value matters, so it can
     /// show "already exists" instead of silently clearing the text field as
     /// if the category had been created.
+    /// Why a name someone typed can't be a category, or nil when it can.
+    /// A category name becomes a folder name, so it must not climb out of
+    /// the Receipts folder ("..", a leading "/"), hide itself (a leading
+    /// "."), or carry invisible characters — control codes, or the
+    /// right-to-left overrides that make "gpj.exe" display as "exe.jpg".
+    /// "Food/Meals" and emoji stay allowed, as before. Checked where a
+    /// person types a name; `add` itself stays permissive so Restore can
+    /// bring back whatever an older backup holds (Restore has its own
+    /// path check, `RestoreService.isSafePathComponent`).
+    static func nameProblem(_ raw: String) -> String? {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        if name.hasPrefix(".") || name.hasPrefix("/") {
+            return "A category name can't start with \".\" or \"/\"."
+        }
+        if name.split(separator: "/", omittingEmptySubsequences: false).contains("..") {
+            return "A category name can't contain \"..\" between slashes."
+        }
+        let invisible = name.unicodeScalars.contains {
+            $0.properties.generalCategory == .control
+                || (0x202A...0x202E).contains($0.value) || (0x2066...0x2069).contains($0.value)
+        }
+        if invisible { return "A category name can't contain hidden characters." }
+        return nil
+    }
+
     @discardableResult
     func add(_ name: String) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()

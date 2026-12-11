@@ -11,11 +11,13 @@ enum CategoryRenameService {
         case emptyName
         case sameName
         case alreadyExists
+        case invalidName(String)
         var errorDescription: String? {
             switch self {
             case .emptyName: return "Category name can't be empty."
             case .sameName: return "That's already the current name."
             case .alreadyExists: return "A category with that name already exists."
+            case .invalidName(let problem): return problem
             }
         }
     }
@@ -31,6 +33,7 @@ enum CategoryRenameService {
     static func rename(_ oldName: String, to newNameRaw: String) throws -> RenameSummary {
         let newName = newNameRaw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !newName.isEmpty else { throw RenameError.emptyName }
+        if let problem = CategoryStore.nameProblem(newName) { throw RenameError.invalidName(problem) }
         guard newName.caseInsensitiveCompare(oldName) != .orderedSame else { throw RenameError.sameName }
         // Checked up front, before any backup or file move: CategoryStore.add
         // silently no-ops on a duplicate name (by design, for restore's

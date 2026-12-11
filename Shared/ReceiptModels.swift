@@ -1644,9 +1644,13 @@ enum RestoreError: LocalizedError {
     /// A category or file name in the backup would point outside the
     /// receipts folders — the zip was altered, not made by this app.
     case unsafeBackup
+    /// The new category typed for "import into one category".
+    case invalidCategoryName(String)
 
     var errorDescription: String? {
         switch self {
+        case .invalidCategoryName(let problem):
+            return problem
         case .notAFullBackup:
             return "This is an Archive export, not a full backup — Restore needs a zip made with \"Backup Now\"."
         case .unsafeBackup:
@@ -1748,6 +1752,9 @@ enum RestoreService {
         // copies the app's own files into Files. Checked before anything is
         // changed, so a rejected backup leaves the phone untouched.
         try validateNames(historyURL: historyURL, manifestURL: manifestURL)
+        if let targetCategory, let problem = CategoryStore.nameProblem(targetCategory) {
+            throw RestoreError.invalidCategoryName(problem)
+        }
 
         // Importing into one target category shouldn't also silently create
         // every category name the source phone happened to have — only the

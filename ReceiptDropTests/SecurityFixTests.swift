@@ -293,3 +293,42 @@ extension SecurityFixTests {
         XCTAssertNotNil(LocalReceiptStore.existingFileURL(category: category, filename: entry.receiptLink), "photo back")
     }
 }
+
+// MARK: F6
+
+final class CategoryNameTests: XCTestCase {
+    func testF6_everydayNamesAreAccepted() {
+        // The owner's real categories, plus shapes people use.
+        for name in ["DTG", "HEATHERWOOD", "INDIA TRIP NOV 2026", "MONICA_AUGUST_2026", "MONTERAS", "SAMPLE CATEGORY",
+                     "Food/Meals", "TRAVEL 2026", "✈️ TRIPS", "👨‍👩‍👧 FAMILY", "Café & Bar", "R&D (2026)", "A..B", "Q4 - 2026",
+                     "  padded  ", "राशन", "家"] {
+            XCTAssertNil(CategoryStore.nameProblem(name), name)
+        }
+    }
+
+    func testF6_escapingOrHiddenNamesAreRefused() {
+        for name in ["..", "../X", "../../Library", "A/../../B", "/etc", ".hidden", ".", "TAB\there",
+                     "NEW\nLINE", "NUL\u{0}", "gpj\u{202E}exe", "x\u{2066}y"] {
+            XCTAssertNotNil(CategoryStore.nameProblem(name), name.debugDescription)
+        }
+    }
+
+    func testF6_renameRefusesAnEscapingName() {
+        XCTAssertThrowsError(try CategoryRenameService.rename("ANYTHING", to: "../../Library")) {
+            guard case CategoryRenameService.RenameError.invalidName = $0 else { return XCTFail("wrong error: \($0)") }
+        }
+    }
+
+    func testF6_restoreIntoATypedCategoryRefusesAnEscapingName() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("F6_\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("[]".utf8).write(to: folder.appendingPathComponent("history.json"))
+        try Data("{}".utf8).write(to: folder.appendingPathComponent("manifest.json"))
+        let zip = try LocalReceiptStore.zipFolder(at: folder, name: "f6")
+        defer { try? FileManager.default.removeItem(at: zip) }
+        let before = CategoryStore.shared.categories
+        XCTAssertThrowsError(try RestoreService.restore(zipURL: zip, targetCategory: "../ESCAPE"))
+        XCTAssertEqual(CategoryStore.shared.categories, before, "no category added")
+    }
+}

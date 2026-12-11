@@ -217,6 +217,10 @@ struct CategoriesView: View {
     private func addCategory() {
         let trimmed = newCategory.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        if let problem = CategoryStore.nameProblem(trimmed) {
+            addCategoryError = problem
+            return
+        }
         if categoryStore.add(trimmed) {
             newCategory = ""
             addCategoryError = nil
