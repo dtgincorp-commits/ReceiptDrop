@@ -407,3 +407,14 @@ When Apple emails:
 
 After 1.0.1 is live:
 - ☐ Submit 1.0.2 (9) (Settings search) as the first update.
+
+## 1.0.2 (10) uploaded for testing — 2026-12-10
+
+Supersedes 1.0.2 (9) (`0bfe429`, includes Settings search). Adds: the backup
+reminder's "Go to Backup" now opens Archive & Backup (it used to stop at
+Settings); Edit Receipt → Type menu shows Add/Manage Custom Types in their own
+group with icons.
+- ☐ TestFlight → 1.0.2 (10) → Groups + → **DTG Internal**. Try: Edit Receipt →
+  Type menu; Settings → Archive & Backup → Remind Me shows the reminder only
+  when a backup is overdue.
+- After 1.0.1 is live: submit **1.0.2 (10)**, not (9), as the first update.
