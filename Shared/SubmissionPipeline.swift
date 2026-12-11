@@ -129,6 +129,7 @@ struct SubmissionPipeline {
              category: String,
              forcedProvider: ExtractionProvider? = nil,
              allowDuplicate: Bool = false,
+             saveLikelyDuplicates: Bool = false,
              onStage: @MainActor (Stage) -> Void = { _ in }) async throws -> HistoryEntry {
         // Every filed receipt passes through here, whatever route it came
         // in by, which makes this the one place that reliably knows what
@@ -168,7 +169,15 @@ struct SubmissionPipeline {
         if !allowDuplicate, let (existing, certainty) = await Self.fieldMatchDuplicate(
             category: category, workDate: extracted.workDate, amount: extracted.amount,
             newReferences: { await PaymentReference.read(from: data, kind: kind) }) {
-            throw SubmissionError.duplicate(existing, certainty)
+            // `saveLikelyDuplicates`: paths with no one to ask (batch share,
+            // Save for Later) used to drop the receipt on this guess, losing
+            // a genuine second $5.00 parking receipt the same day. The guess
+            // is saved instead and surfaces in the Receipts screen's
+            // possible-duplicates group; proof (same payment reference)
+            // still refuses, like an identical file above.
+            if !(saveLikelyDuplicates && certainty == .matchingFields) {
+                throw SubmissionError.duplicate(existing, certainty)
+            }
         }
 
         await onStage(.saving)

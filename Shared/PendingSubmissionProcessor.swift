@@ -68,11 +68,14 @@ enum PendingSubmissionProcessor {
                     continue
                 }
                 do {
-                    _ = try await SubmissionPipeline().run(data: data, kind: entry.kind, category: entry.category)
+                    // Same-day, same-amount is only a guess with no one to
+                    // ask overnight — saved and flagged, never dropped.
+                    _ = try await SubmissionPipeline().run(data: data, kind: entry.kind, category: entry.category,
+                                                           saveLikelyDuplicates: true)
                     await MainActor.run { SubmissionStore.remove(entry) }
                 } catch is SubmissionError {
-                    // Already recorded (duplicate of something already in
-                    // history) — nothing to save, nothing to retry.
+                    // Proven duplicate (identical file, or the same payment
+                    // reference) — already recorded, nothing to save or retry.
                     await MainActor.run { SubmissionStore.remove(entry) }
                 } catch {
                     // Now a genuine failure — replace the pending entry with

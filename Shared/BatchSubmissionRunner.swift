@@ -19,27 +19,36 @@ enum BatchSubmissionRunner {
     static func submit(attachments: [SharedAttachment], category: String) {
         Task.detached(priority: .userInitiated) {
             for attachment in attachments {
-                let kind: ReceiptKind = attachment.kind == .image ? .image : .pdf
-                let data: Data
-                if attachment.kind == .image, let jpeg = UIImage(data: attachment.data)?.jpegData(compressionQuality: 0.85) {
-                    data = jpeg
-                } else {
-                    data = attachment.data
-                }
-
-                do {
-                    _ = try await SubmissionPipeline().run(data: data, kind: kind, category: category) { _ in }
-                } catch is SubmissionError {
-                    // Already recorded — nothing to save, nothing to retry.
-                } catch {
-                    SubmissionStore.enqueue(data: data, category: category, kind: kind,
-                                            error: error.localizedDescription)
-                }
+                await process(attachment, category: category)
                 await MainActor.run {
                     NotificationCenter.default.post(name: .receiptDropDidUpdateHistory, object: nil)
                 }
             }
             LocalReceiptStore.drainSpoolIntoDocuments()
+        }
+    }
+
+    /// One receipt of the batch. Separate so tests can await it.
+    static func process(_ attachment: SharedAttachment, category: String) async {
+        let kind: ReceiptKind = attachment.kind == .image ? .image : .pdf
+        let data: Data
+        if attachment.kind == .image, let jpeg = UIImage(data: attachment.data)?.jpegData(compressionQuality: 0.85) {
+            data = jpeg
+        } else {
+            data = attachment.data
+        }
+
+        do {
+            // A same-day, same-amount match is only a guess here, with no one
+            // to ask — saved and flagged rather than dropped.
+            _ = try await SubmissionPipeline().run(data: data, kind: kind, category: category,
+                                                   saveLikelyDuplicates: true) { _ in }
+        } catch is SubmissionError {
+            // Proven duplicate (identical file, or the same payment
+            // reference) — already recorded, nothing to save or retry.
+        } catch {
+            SubmissionStore.enqueue(data: data, category: category, kind: kind,
+                                    error: error.localizedDescription)
         }
     }
 }
