@@ -551,3 +551,25 @@ extension SecurityFixTests {
         XCTAssertTrue(leftovers.isEmpty, "no temporary files left behind: \(leftovers)")
     }
 }
+
+extension CategoryNameTests {
+    /// An older version allowed any name; importing into such an existing
+    /// category must keep working.
+    func testF6_restoreIntoAnExistingOddlyNamedCategoryIsAllowed() throws {
+        let legacy = ".LEGACY\(UUID().uuidString.prefix(4))"
+        CategoryStore.shared.add(legacy)
+        defer {
+            if let i = CategoryStore.shared.categories.firstIndex(where: { $0.caseInsensitiveCompare(legacy) == .orderedSame }) {
+                CategoryStore.shared.remove(at: IndexSet(integer: i))
+            }
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("F6b_\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("[]".utf8).write(to: folder.appendingPathComponent("history.json"))
+        try Data("{}".utf8).write(to: folder.appendingPathComponent("manifest.json"))
+        let zip = try LocalReceiptStore.zipFolder(at: folder, name: "f6b")
+        defer { try? FileManager.default.removeItem(at: zip) }
+        XCTAssertNoThrow(try RestoreService.restore(zipURL: zip, targetCategory: legacy))
+    }
+}

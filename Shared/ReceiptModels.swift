@@ -1711,14 +1711,6 @@ enum RestoreService {
         return hasHistory && hasManifest
     }
 
-    /// `targetCategory`, if given, redirects every restored receipt into
-    /// that one category regardless of what category it was under on the
-    /// source phone — useful for importing another iPhone's backup as a
-    /// visibly separate batch (e.g. two phones both having a "DTG" category
-    /// that mean different things) rather than silently merging into
-    /// same-named categories here. `nil` keeps today's behavior: each
-    /// receipt stays under its original category name, creating any that
-    /// don't already exist on this phone.
     /// A backup unzipped and checked, waiting to be applied. Owns its
     /// temporary folder: `apply` removes it, and so does `discard`.
     struct PreparedRestore {
@@ -1729,6 +1721,14 @@ enum RestoreService {
         func discard() { try? FileManager.default.removeItem(at: tempRoot) }
     }
 
+    /// `targetCategory`, if given, redirects every restored receipt into
+    /// that one category regardless of what category it was under on the
+    /// source phone — useful for importing another iPhone's backup as a
+    /// visibly separate batch (e.g. two phones both having a "DTG" category
+    /// that mean different things) rather than silently merging into
+    /// same-named categories here. `nil` keeps today's behavior: each
+    /// receipt stays under its original category name, creating any that
+    /// don't already exist on this phone.
     /// One call, both halves — for callers already off the main thread, and
     /// for tests. The app's Restore button runs `prepare` in the background
     /// and `apply` on the main thread (`SettingsView.restore(from:)`).
@@ -1773,9 +1773,6 @@ enum RestoreService {
             // copies the app's own files into Files. Checked before anything is
             // changed, so a rejected backup leaves the phone untouched.
             try validateNames(historyURL: historyURL, manifestURL: manifestURL)
-            if let targetCategory, let problem = CategoryStore.nameProblem(targetCategory) {
-                throw RestoreError.invalidCategoryName(problem)
-            }
             return PreparedRestore(tempRoot: tempRoot, historyURL: historyURL,
                                    manifestURL: manifestURL, contentRoot: contentRoot)
         } catch {
@@ -1788,6 +1785,14 @@ enum RestoreService {
     /// observes) and copies files. Run on the main thread.
     static func apply(_ prepared: PreparedRestore, targetCategory: String? = nil) throws -> RestoreSummary {
         defer { prepared.discard() }
+        // A new category typed for "import into one category" must be a
+        // safe name; picking an existing one is always allowed, whatever an
+        // older version let it be called. Checked before anything changes.
+        if let targetCategory,
+           !CategoryStore.shared.categories.contains(where: { $0.caseInsensitiveCompare(targetCategory) == .orderedSame }),
+           let problem = CategoryStore.nameProblem(targetCategory) {
+            throw RestoreError.invalidCategoryName(problem)
+        }
         let historyURL = prepared.historyURL
         let manifestURL = prepared.manifestURL
         let contentRoot = prepared.contentRoot
