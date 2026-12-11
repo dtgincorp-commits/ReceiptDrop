@@ -1641,9 +1641,17 @@ enum ArchiveBackupService {
 
 enum RestoreError: LocalizedError {
     case notAFullBackup
+    /// A category or file name in the backup would point outside the
+    /// receipts folders — the zip was altered, not made by this app.
+    case unsafeBackup
 
     var errorDescription: String? {
-        "This is an Archive export, not a full backup — Restore needs a zip made with \"Backup Now\"."
+        switch self {
+        case .notAFullBackup:
+            return "This is an Archive export, not a full backup — Restore needs a zip made with \"Backup Now\"."
+        case .unsafeBackup:
+            return "This backup has been altered and can't be restored. Nothing on this iPhone was changed."
+        }
     }
 }
 
@@ -1733,6 +1741,13 @@ enum RestoreService {
               FileManager.default.fileExists(atPath: manifestURL.path) else {
             throw RestoreError.notAFullBackup
         }
+
+        // The receipt list's category and file names become folder and file
+        // paths below. A backup from someone else could be hand-edited so a
+        // name like "../../Library" writes outside the receipts folders, or
+        // copies the app's own files into Files. Checked before anything is
+        // changed, so a rejected backup leaves the phone untouched.
+        try validateNames(historyURL: historyURL, manifestURL: manifestURL)
 
         // Importing into one target category shouldn't also silently create
         // every category name the source phone happened to have — only the
@@ -1840,6 +1855,31 @@ enum RestoreService {
             receiptsRestored: restoredCount, receiptsSkipped: backupEntries.count - restoredCount,
             duplicateGroups: duplicateGroups, photosReattached: photosReattached,
             categoriesAdded: categoriesAdded)
+    }
+
+    /// True when `name`, appended to a receipts folder, stays inside it: not
+    /// absolute, no ".." step, no NUL. A "/" inside is allowed — users can
+    /// name a category "Food/Meals", which has always meant a subfolder, and
+    /// a real backup of that must still restore. Empty passes — callers
+    /// skip empty names already.
+    static func isSafePathComponent(_ name: String) -> Bool {
+        !name.hasPrefix("/") && !name.contains("\0")
+            && !name.split(separator: "/", omittingEmptySubsequences: false).contains("..")
+    }
+
+    /// Throws `.unsafeBackup` if any category or file name in the backup's
+    /// history or manifest could reach outside the receipts folders.
+    static func validateNames(historyURL: URL, manifestURL: URL) throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let entries = try decoder.decode([HistoryEntry].self, from: Data(contentsOf: historyURL))
+        var names = entries.flatMap { [$0.category, $0.receiptLink] + $0.extraFiles }
+        if let data = try? Data(contentsOf: manifestURL),
+           let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            names += manifest["categories"] as? [String] ?? []
+            names += (manifest["categoryDescriptions"] as? [String: String])?.keys.map { $0 } ?? []
+        }
+        guard names.allSatisfy(isSafePathComponent) else { throw RestoreError.unsafeBackup }
     }
 
     /// Categories/descriptions merge in regardless (additive, never clobbers

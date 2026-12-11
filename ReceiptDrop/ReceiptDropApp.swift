@@ -40,6 +40,16 @@ struct ReceiptDropApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                // The app switcher shows a snapshot of the last screen —
+                // vendors and amounts — to anyone holding the phone. Covered
+                // whenever the app isn't active; `.inactive`, not only
+                // `.background`, because the snapshot is taken as the app
+                // leaves and `.background` can arrive too late to be in it.
+                // Side effect: the cover also sits behind Apple's own sheets
+                // that pause the app (purchase, permission alerts).
+                .overlay {
+                    if scenePhase != .active { PrivacyCover() }
+                }
                 // `onOpenURL` is a View modifier, not a Scene one — it has to
                 // sit on the content, not chained onto WindowGroup itself.
                 // The share extension opens this scheme after every save
@@ -122,5 +132,23 @@ struct ReceiptDropApp: App {
                 break
             }
         }
+    }
+}
+
+/// What the app switcher shows instead of receipts — see the `.overlay` in
+/// `ReceiptDropApp.body`.
+private struct PrivacyCover: View {
+    var body: some View {
+        ZStack {
+            Color(.systemBackground).ignoresSafeArea()
+            VStack(spacing: 12) {
+                Image(systemName: "doc.text.fill")
+                    .font(.system(size: 56))
+                    .foregroundStyle(Theme.skyBlue)
+                Text("Receipts4Tax")
+                    .font(.title2.weight(.semibold))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
