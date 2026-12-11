@@ -208,9 +208,25 @@ enum SubmissionStore {
         if let url = fileURL(for: filename) {
             try? FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            // Every time, not just at launch: the share extension parks
+            // receipts here too, and the folder can be recreated mid-session.
+            excludeFolderFromBackup()
             try? data.write(to: url)
         }
         return filename
+    }
+
+    /// Queued receipts are full photos waiting to be read; like saved ones
+    /// (`LocalReceiptStore.excludeReceiptsFromBackup`) they stay out of
+    /// iCloud and device backups, as the App Store listing promises.
+    /// Flagging the folder covers every file in it, existing ones included.
+    @discardableResult
+    static func excludeFolderFromBackup() -> Bool {
+        guard var folder = pendingFolderURL() else { return false }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        return (try? folder.setResourceValues(values)) != nil
     }
 
     /// Remove a queue entry and delete its parked file.
@@ -231,10 +247,13 @@ enum SubmissionStore {
     // MARK: - Paths
 
     private static func fileURL(for filename: String) -> URL? {
+        pendingFolderURL()?.appendingPathComponent(filename)
+    }
+
+    static func pendingFolderURL() -> URL? {
         FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: AppConstants.appGroupID)?
             .appendingPathComponent(pendingDirName, isDirectory: true)
-            .appendingPathComponent(filename)
     }
 
     // MARK: - Codable helpers

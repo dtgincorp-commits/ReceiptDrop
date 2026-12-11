@@ -75,3 +75,37 @@ final class SecurityFixTests: XCTestCase {
         XCTAssertEqual(saved.count, 1)
     }
 }
+
+// MARK: F2
+
+final class QueueBackupExclusionTests: XCTestCase {
+    private let defaults = UserDefaults(suiteName: AppConstants.appGroupID)!
+
+    func testF2_queuedReceiptsAreExcludedFromBackup() throws {
+        let usedBefore = defaults.integer(forKey: AppConstants.DefaultsKeys.freeReceiptsUsed)
+        let before = Set(SubmissionStore.loadQueue().map(\.id))
+        SubmissionStore.enqueueHeld(data: Data("queued".utf8), category: "SecFix_Q", kind: .pdf)
+        let entry = try XCTUnwrap(SubmissionStore.loadQueue().first { !before.contains($0.id) })
+        defer {
+            SubmissionStore.remove(entry)
+            defaults.set(usedBefore, forKey: AppConstants.DefaultsKeys.freeReceiptsUsed)
+        }
+        let folder = try XCTUnwrap(SubmissionStore.pendingFolderURL())
+        XCTAssertEqual(try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+        XCTAssertNotNil(SubmissionStore.attachmentData(for: entry), "the queued receipt is still readable")
+    }
+
+    /// A phone that queued receipts before this fix: the folder exists
+    /// without the flag until the next launch's exclusion pass sets it.
+    func testF2_launchPassFlagsAnExistingFolder() throws {
+        var folder = try XCTUnwrap(SubmissionStore.pendingFolderURL())
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues(); values.isExcludedFromBackup = false
+        try folder.setResourceValues(values)
+        folder.removeAllCachedResourceValues()
+
+        LocalReceiptStore.excludeReceiptsFromBackup()
+        folder.removeAllCachedResourceValues()
+        XCTAssertEqual(try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+    }
+}

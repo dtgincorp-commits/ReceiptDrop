@@ -324,6 +324,9 @@ enum LocalReceiptStore {
                 anyFlagged = true
             }
         }
+        // Receipts waiting in the retry / pending / held queue are photos
+        // too — this also flags any queued on phones before this existed.
+        SubmissionStore.excludeFolderFromBackup()
         return anyFlagged
     }
 
