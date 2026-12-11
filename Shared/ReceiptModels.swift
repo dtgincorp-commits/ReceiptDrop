@@ -1719,42 +1719,78 @@ enum RestoreService {
     /// same-named categories here. `nil` keeps today's behavior: each
     /// receipt stays under its original category name, creating any that
     /// don't already exist on this phone.
+    /// A backup unzipped and checked, waiting to be applied. Owns its
+    /// temporary folder: `apply` removes it, and so does `discard`.
+    struct PreparedRestore {
+        let tempRoot: URL
+        let historyURL: URL
+        let manifestURL: URL
+        let contentRoot: URL
+        func discard() { try? FileManager.default.removeItem(at: tempRoot) }
+    }
+
+    /// One call, both halves — for callers already off the main thread, and
+    /// for tests. The app's Restore button runs `prepare` in the background
+    /// and `apply` on the main thread (`SettingsView.restore(from:)`).
     static func restore(zipURL: URL, targetCategory: String? = nil) throws -> RestoreSummary {
+        let prepared = try prepare(zipURL: zipURL, targetCategory: targetCategory)
+        return try apply(prepared, targetCategory: targetCategory)
+    }
+
+    /// The slow half — unzip and check — touches nothing the app shows, so
+    /// it can run off the main thread; a big backup no longer freezes the
+    /// screen. Throws before anything on the phone has changed.
+    static func prepare(zipURL: URL, targetCategory: String? = nil) throws -> PreparedRestore {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("ReceiptDropRestore_\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: tempRoot) }
-        try MinimalZipReader.extract(zipURL: zipURL, to: tempRoot)
+        do {
+            try MinimalZipReader.extract(zipURL: zipURL, to: tempRoot)
 
-        // `.forUploading`-created zips contain the zipped folder itself as
-        // their top-level entry, so the backup's files usually sit one
-        // directory down from the extraction root. Accept either layout:
-        // top-level, or nested in a single subfolder.
-        var contentRoot = tempRoot
-        if !FileManager.default.fileExists(atPath: contentRoot.appendingPathComponent("history.json").path) {
-            let children = (try? FileManager.default.contentsOfDirectory(
-                at: contentRoot, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
-            let subdirs = children.filter {
-                (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+            // `.forUploading`-created zips contain the zipped folder itself as
+            // their top-level entry, so the backup's files usually sit one
+            // directory down from the extraction root. Accept either layout:
+            // top-level, or nested in a single subfolder.
+            var contentRoot = tempRoot
+            if !FileManager.default.fileExists(atPath: contentRoot.appendingPathComponent("history.json").path) {
+                let children = (try? FileManager.default.contentsOfDirectory(
+                    at: contentRoot, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+                let subdirs = children.filter {
+                    (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+                }
+                if subdirs.count == 1 { contentRoot = subdirs[0] }
             }
-            if subdirs.count == 1 { contentRoot = subdirs[0] }
-        }
 
-        let historyURL = contentRoot.appendingPathComponent("history.json")
-        let manifestURL = contentRoot.appendingPathComponent("manifest.json")
-        guard FileManager.default.fileExists(atPath: historyURL.path),
-              FileManager.default.fileExists(atPath: manifestURL.path) else {
-            throw RestoreError.notAFullBackup
-        }
+            let historyURL = contentRoot.appendingPathComponent("history.json")
+            let manifestURL = contentRoot.appendingPathComponent("manifest.json")
+            guard FileManager.default.fileExists(atPath: historyURL.path),
+                  FileManager.default.fileExists(atPath: manifestURL.path) else {
+                throw RestoreError.notAFullBackup
+            }
 
-        // The receipt list's category and file names become folder and file
-        // paths below. A backup from someone else could be hand-edited so a
-        // name like "../../Library" writes outside the receipts folders, or
-        // copies the app's own files into Files. Checked before anything is
-        // changed, so a rejected backup leaves the phone untouched.
-        try validateNames(historyURL: historyURL, manifestURL: manifestURL)
-        if let targetCategory, let problem = CategoryStore.nameProblem(targetCategory) {
-            throw RestoreError.invalidCategoryName(problem)
+            // The receipt list's category and file names become folder and file
+            // paths below. A backup from someone else could be hand-edited so a
+            // name like "../../Library" writes outside the receipts folders, or
+            // copies the app's own files into Files. Checked before anything is
+            // changed, so a rejected backup leaves the phone untouched.
+            try validateNames(historyURL: historyURL, manifestURL: manifestURL)
+            if let targetCategory, let problem = CategoryStore.nameProblem(targetCategory) {
+                throw RestoreError.invalidCategoryName(problem)
+            }
+            return PreparedRestore(tempRoot: tempRoot, historyURL: historyURL,
+                                   manifestURL: manifestURL, contentRoot: contentRoot)
+        } catch {
+            try? FileManager.default.removeItem(at: tempRoot)
+            throw error
         }
+    }
+
+    /// The quick half: merges records and categories (which the screen
+    /// observes) and copies files. Run on the main thread.
+    static func apply(_ prepared: PreparedRestore, targetCategory: String? = nil) throws -> RestoreSummary {
+        defer { prepared.discard() }
+        let historyURL = prepared.historyURL
+        let manifestURL = prepared.manifestURL
+        let contentRoot = prepared.contentRoot
 
         // Importing into one target category shouldn't also silently create
         // every category name the source phone happened to have — only the

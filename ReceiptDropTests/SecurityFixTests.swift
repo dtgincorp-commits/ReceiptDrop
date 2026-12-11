@@ -493,3 +493,37 @@ final class FreeCountKeychainTests: XCTestCase {
         XCTAssertEqual(defaults.integer(forKey: usedKey), 0)
     }
 }
+
+// MARK: F11
+
+extension SecurityFixTests {
+    /// The two halves, run the way the Restore button runs them, restore
+    /// exactly what the one-call version does.
+    func testF11_prepareInBackgroundThenApplyRestores() async throws {
+        let entry = try await SubmissionPipeline().run(data: photo(mark: 9), kind: .image, category: category)
+        LocalReceiptStore.drainSpoolIntoDocuments()
+        let zip = try ArchiveBackupService.buildArchive(label: "SecFixF11", entries: [entry], includeEverything: true)
+        defer { try? FileManager.default.removeItem(at: zip) }
+        SubmissionStore.removeHistory(entry)
+
+        let prepared = try await Task.detached { try RestoreService.prepare(zipURL: zip) }.value
+        XCTAssertFalse(SubmissionStore.loadHistory().contains { $0.id == entry.id }, "prepare changes nothing")
+        let summary = try await MainActor.run { try RestoreService.apply(prepared) }
+        XCTAssertEqual(summary.receiptsRestored, 1)
+        XCTAssertTrue(SubmissionStore.loadHistory().contains { $0.id == entry.id })
+        XCTAssertFalse(FileManager.default.fileExists(atPath: prepared.tempRoot.path), "temp files cleaned up")
+    }
+
+    func testF11_failedPrepareLeavesNoTempFiles() throws {
+        let notABackup = FileManager.default.temporaryDirectory.appendingPathComponent("F11_\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: notABackup, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: notABackup) }
+        try Data("x".utf8).write(to: notABackup.appendingPathComponent("readme.txt"))
+        let zip = try LocalReceiptStore.zipFolder(at: notABackup, name: "f11")
+        defer { try? FileManager.default.removeItem(at: zip) }
+        let before = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory()).filter { $0.hasPrefix("ReceiptDropRestore_") }.count
+        XCTAssertThrowsError(try RestoreService.prepare(zipURL: zip))
+        let after = try FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory()).filter { $0.hasPrefix("ReceiptDropRestore_") }.count
+        XCTAssertEqual(after, before)
+    }
+}

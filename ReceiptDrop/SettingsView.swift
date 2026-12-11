@@ -1328,10 +1328,19 @@ struct ArchiveBackupView: View {
         restoreMessage = nil
         isWorking = true
         Task {
-            let accessing = url.startAccessingSecurityScopedResource()
-            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
             do {
-                let summary = try RestoreService.restore(zipURL: url, targetCategory: targetCategory)
+                // Unzipping and checking a big backup takes seconds; off the
+                // main thread so the screen (and its spinner) stays live.
+                let prepared = try await Task.detached(priority: .userInitiated) {
+                    let accessing = url.startAccessingSecurityScopedResource()
+                    defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                    return try RestoreService.prepare(zipURL: url, targetCategory: targetCategory)
+                }.value
+                // Merging records and categories updates what the screen
+                // shows, so that half runs back on the main thread.
+                let summary = try await MainActor.run {
+                    try RestoreService.apply(prepared, targetCategory: targetCategory)
+                }
                 await MainActor.run {
                     isWorking = false
                     var message = "Restored \(summary.receiptsRestored) receipt\(summary.receiptsRestored == 1 ? "" : "s") (\(summary.receiptsSkipped) already present)."
