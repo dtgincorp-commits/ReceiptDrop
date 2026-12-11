@@ -65,7 +65,24 @@ enum ReceiptAllowance {
     /// after the user was told every one of them was accepted.
     static var used: Int {
         resolveGrandfatheringIfNeeded()
-        return defaults.integer(forKey: AppConstants.DefaultsKeys.freeReceiptsUsed) + SubmissionStore.loadQueue().count
+        return storedUsed + SubmissionStore.loadQueue().count
+    }
+
+    /// Kept in the Keychain as well as the App Group defaults. Deleting the
+    /// app erases its defaults but not its Keychain items, so the count —
+    /// and the 25-receipt limit — survives a delete-and-reinstall. The
+    /// larger of the two wins, so a count can never go down.
+    private static let usedKeychainAccount = "freeReceiptsUsed"
+
+    private static var storedUsed: Int {
+        let fromDefaults = defaults.integer(forKey: AppConstants.DefaultsKeys.freeReceiptsUsed)
+        let fromKeychain = KeychainHelper.get(usedKeychainAccount).flatMap { Int($0) } ?? 0
+        return max(fromDefaults, fromKeychain)
+    }
+
+    private static func storeUsed(_ count: Int) {
+        defaults.set(count, forKey: AppConstants.DefaultsKeys.freeReceiptsUsed)
+        KeychainHelper.set(String(count), for: usedKeychainAccount)
     }
 
     /// Slots left before the wall, or `Int.max` for an unlimited account —
@@ -96,8 +113,7 @@ enum ReceiptAllowance {
     /// used their free 25.
     static func recordUse() {
         guard !isUnlimited else { return }
-        let current = defaults.integer(forKey: AppConstants.DefaultsKeys.freeReceiptsUsed)
-        defaults.set(current + 1, forKey: AppConstants.DefaultsKeys.freeReceiptsUsed)
+        storeUsed(storedUsed + 1)
     }
 
     // MARK: - Grandfathering
@@ -199,6 +215,7 @@ enum ReceiptAllowance {
     /// fresh-install state. Never call this from app or extension code.
     static func resetForTesting() {
         defaults.removeObject(forKey: AppConstants.DefaultsKeys.freeReceiptsUsed)
+        KeychainHelper.delete(usedKeychainAccount)
         defaults.removeObject(forKey: AppConstants.DefaultsKeys.subscriptionGrandfathered)
         defaults.removeObject(forKey: AppConstants.DefaultsKeys.isSubscribed)
         defaults.removeObject(forKey: AppConstants.DefaultsKeys.subscriptionExpiry)
@@ -211,6 +228,7 @@ enum ReceiptAllowance {
     /// out of release builds.
     static func debugSetFreeReceiptsUsed(_ count: Int) {
         defaults.set(count, forKey: AppConstants.DefaultsKeys.freeReceiptsUsed)
+        KeychainHelper.set(String(count), for: usedKeychainAccount)
     }
     #endif
 }

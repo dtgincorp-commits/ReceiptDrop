@@ -437,3 +437,59 @@ final class ExchangeRateBoundsTests: XCTestCase {
         }
     }
 }
+
+// MARK: F10
+
+final class FreeCountKeychainTests: XCTestCase {
+    private let defaults = UserDefaults(suiteName: AppConstants.appGroupID)!
+    private let usedKey = AppConstants.DefaultsKeys.freeReceiptsUsed
+    private var savedState: [Any?] = []
+    private let stateKeys = [AppConstants.DefaultsKeys.freeReceiptsUsed, AppConstants.DefaultsKeys.subscriptionGrandfathered,
+                             AppConstants.DefaultsKeys.isSubscribed, AppConstants.DefaultsKeys.subscriptionExpiry,
+                             AppConstants.DefaultsKeys.entitlementCheckedAt]
+    private var savedKeychain: String?
+
+    override func setUp() {
+        savedState = stateKeys.map { defaults.object(forKey: $0) }
+        savedKeychain = KeychainHelper.get("freeReceiptsUsed")
+        ReceiptAllowance.resetForTesting()
+        defaults.set(false, forKey: AppConstants.DefaultsKeys.subscriptionGrandfathered) // a new App Store user
+    }
+
+    override func tearDown() {
+        for (k, v) in zip(stateKeys, savedState) { v == nil ? defaults.removeObject(forKey: k) : defaults.set(v, forKey: k) }
+        if let savedKeychain { KeychainHelper.set(savedKeychain, for: "freeReceiptsUsed") } else { KeychainHelper.delete("freeReceiptsUsed") }
+    }
+
+    private var queued: Int { SubmissionStore.loadQueue().count }
+
+    func testF10_countSurvivesDeleteAndReinstall() {
+        for _ in 0..<3 { ReceiptAllowance.recordUse() }
+        XCTAssertEqual(ReceiptAllowance.used - queued, 3)
+        defaults.removeObject(forKey: usedKey) // what deleting the app does to its settings
+        XCTAssertEqual(ReceiptAllowance.used - queued, 3, "Keychain still remembers")
+    }
+
+    func testF10_upgradingUserKeepsTheirExactCount() {
+        // Today's version wrote only to settings.
+        defaults.set(7, forKey: usedKey)
+        XCTAssertEqual(ReceiptAllowance.used - queued, 7, "no change on upgrade")
+        ReceiptAllowance.recordUse()
+        XCTAssertEqual(ReceiptAllowance.used - queued, 8)
+        XCTAssertEqual(KeychainHelper.get("freeReceiptsUsed"), "8", "now mirrored")
+    }
+
+    func testF10_subscribersAndEarlyUsersAreNeverCounted() {
+        defaults.set(true, forKey: AppConstants.DefaultsKeys.subscriptionGrandfathered)
+        ReceiptAllowance.recordUse()
+        XCTAssertNil(KeychainHelper.get("freeReceiptsUsed"))
+        XCTAssertTrue(ReceiptAllowance.canAdd(100))
+    }
+
+    func testF10_resetClearsBoth() {
+        ReceiptAllowance.recordUse()
+        ReceiptAllowance.resetForTesting()
+        XCTAssertNil(KeychainHelper.get("freeReceiptsUsed"))
+        XCTAssertEqual(defaults.integer(forKey: usedKey), 0)
+    }
+}
