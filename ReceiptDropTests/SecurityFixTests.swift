@@ -219,3 +219,77 @@ final class SubmitImageEncoderTests: XCTestCase {
         XCTAssertEqual(max(size.width, size.height), CGFloat(ReceiptFileHash.storedMaxPixel))
     }
 }
+
+// MARK: F5
+
+final class ZipBombTests: XCTestCase {
+    private var work: URL!
+
+    override func setUpWithError() throws {
+        work = FileManager.default.temporaryDirectory.appendingPathComponent("ZipBombTests_\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+    }
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: work) }
+
+    /// A backup-shaped folder holding one `bytes`-long file, zipped the way
+    /// the app zips its own backups.
+    private func zip(fileBytes: Data, name: String) throws -> URL {
+        let folder = work.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("[]".utf8).write(to: folder.appendingPathComponent("history.json"))
+        try Data("{}".utf8).write(to: folder.appendingPathComponent("manifest.json"))
+        try fileBytes.write(to: folder.appendingPathComponent("payload.bin"))
+        let zip = try LocalReceiptStore.zipFolder(at: folder, name: name)
+        let moved = work.appendingPathComponent("\(name).zip")
+        try FileManager.default.moveItem(at: zip, to: moved)
+        return moved
+    }
+
+    func testF5_bombIsRefusedBeforeAnythingIsWritten() throws {
+        let bomb = try zip(fileBytes: Data(count: 40 * 1024 * 1024), name: "bomb") // 40 MB of zeros
+        let out = work.appendingPathComponent("out")
+        XCTAssertThrowsError(try MinimalZipReader.extract(zipURL: bomb, to: out)) {
+            guard case ZipReaderError.tooLarge = $0 else { return XCTFail("wrong error: \($0)") }
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: out.path), "nothing extracted")
+    }
+
+    func testF5_largeRealisticFileStillRestores() throws {
+        // 20 MB of incompressible bytes, like a big scanned PDF or photo.
+        var bytes = Data(count: 20 * 1024 * 1024)
+        bytes.withUnsafeMutableBytes { _ = SecRandomCopyBytes(kSecRandomDefault, $0.count, $0.baseAddress!) }
+        let real = try zip(fileBytes: bytes, name: "real")
+        let out = work.appendingPathComponent("out")
+        XCTAssertNoThrow(try MinimalZipReader.extract(zipURL: real, to: out))
+    }
+
+    func testF5_smallCompressibleFilesAreFine() throws {
+        // CSV / JSON compress well; under 10 MB they are never ratio-checked.
+        let csv = Data(String(repeating: "CITY PARKING,2026-12-01,5.00,,receipt.jpg,2026-12-01\n", count: 50_000).utf8)
+        let ok = try zip(fileBytes: csv, name: "csv")
+        XCTAssertNoThrow(try MinimalZipReader.extract(zipURL: ok, to: work.appendingPathComponent("out")))
+    }
+}
+
+// MARK: F5 / restore — the app's own backup still round-trips
+
+extension SecurityFixTests {
+    func testRestore_appMadeBackupRoundTrips() async throws {
+        let entry = try await SubmissionPipeline().run(data: photo(mark: 7), kind: .image, category: category)
+        LocalReceiptStore.drainSpoolIntoDocuments()
+        let zip = try ArchiveBackupService.buildArchive(label: "SecFixRoundTrip", entries: [entry], includeEverything: true)
+        defer { try? FileManager.default.removeItem(at: zip) }
+
+        // Lose the receipt: record and photo.
+        SubmissionStore.removeHistory(entry)
+        for url in LocalReceiptStore.allExistingFileURLs(category: category, filename: entry.receiptLink) {
+            try FileManager.default.removeItem(at: url)
+        }
+        XCTAssertNil(LocalReceiptStore.existingFileURL(category: category, filename: entry.receiptLink))
+
+        let summary = try RestoreService.restore(zipURL: zip)
+        XCTAssertEqual(summary.receiptsRestored, 1)
+        XCTAssertTrue(SubmissionStore.loadHistory().contains { $0.id == entry.id }, "record back")
+        XCTAssertNotNil(LocalReceiptStore.existingFileURL(category: category, filename: entry.receiptLink), "photo back")
+    }
+}

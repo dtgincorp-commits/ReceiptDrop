@@ -987,12 +987,17 @@ enum ZipReaderError: LocalizedError {
     case invalidZip
     case unsupportedEntry(String)
     case unsafePath(String)
+    /// An entry too large, or compressed far more than receipts ever are —
+    /// the signature of a zip bomb. See `MinimalZipReader.checkSizes`.
+    case tooLarge(String)
 
     var errorDescription: String? {
         switch self {
         case .invalidZip: return "This doesn't look like a valid backup zip file."
         case .unsupportedEntry(let name): return "Unsupported entry in zip: \(name)"
         case .unsafePath(let name): return "Unsafe path in zip: \(name)"
+        case .tooLarge(let name):
+            return "This backup can't be restored: \"\((name as NSString).lastPathComponent)\" is far larger than any receipt. Nothing on this iPhone was changed."
         }
     }
 }
@@ -1029,6 +1034,8 @@ enum MinimalZipReader {
     static func extract(zipURL: URL, to destination: URL) throws {
         let data = try Data(contentsOf: zipURL, options: .mappedIfSafe)
         let entries = try centralDirectoryEntries(in: data)
+        // Every entry checked before anything is written.
+        try checkSizes(entries)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
 
         for entry in entries {
@@ -1041,6 +1048,27 @@ enum MinimalZipReader {
             try FileManager.default.createDirectory(at: destURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             let fileData = try extractFileData(from: data, entry: entry)
             try fileData.write(to: destURL)
+        }
+    }
+
+    /// No receipt photo or PDF comes near this; it bounds the memory one
+    /// entry can take while being inflated.
+    static let maxEntryBytes = 512 * 1024 * 1024
+    /// Photos and PDFs barely compress (a real backup's highest ratio was
+    /// 4×, its history.json). A big entry squeezed more than this is a bomb.
+    static let maxCompressionRatio = 100
+    /// Small files (CSV, JSON) may compress well; only entries above this
+    /// size are held to `maxCompressionRatio`.
+    static let ratioCheckAboveBytes = 10 * 1024 * 1024
+
+    private static func checkSizes(_ entries: [CentralDirectoryEntry]) throws {
+        for entry in entries {
+            let size = Int(entry.uncompressedSize)
+            let packed = max(Int(entry.compressedSize), 1)
+            if size > maxEntryBytes
+                || (size > ratioCheckAboveBytes && size / packed > maxCompressionRatio) {
+                throw ZipReaderError.tooLarge(entry.filename)
+            }
         }
     }
 
