@@ -854,7 +854,7 @@ struct EditReceiptView: View {
         if let newPhotoData {
             if newPhotoKind == .pdf {
                 newPhoto = (newPhotoData, .pdf)
-            } else if let jpeg = UIImage(data: newPhotoData)?.jpegData(compressionQuality: 0.85) {
+            } else if let jpeg = SubmitImageEncoder.jpeg(from: newPhotoData) {
                 newPhoto = (jpeg, .image)
             }
         }

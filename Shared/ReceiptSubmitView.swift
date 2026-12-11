@@ -1315,7 +1315,7 @@ struct ReceiptSubmitView: View {
         // Re-encode images to JPEG so the bytes, Claude media_type, and Drive
         // MIME type all agree (the source image could be PNG/HEIC).
         let data: Data
-        if attachment.kind == .image, let jpeg = UIImage(data: attachment.data)?.jpegData(compressionQuality: 0.85) {
+        if attachment.kind == .image, let jpeg = SubmitImageEncoder.jpeg(from: attachment.data) {
             data = jpeg
         } else {
             data = attachment.data

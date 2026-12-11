@@ -32,7 +32,7 @@ enum BatchSubmissionRunner {
     static func process(_ attachment: SharedAttachment, category: String) async {
         let kind: ReceiptKind = attachment.kind == .image ? .image : .pdf
         let data: Data
-        if attachment.kind == .image, let jpeg = UIImage(data: attachment.data)?.jpegData(compressionQuality: 0.85) {
+        if attachment.kind == .image, let jpeg = SubmitImageEncoder.jpeg(from: attachment.data) {
             data = jpeg
         } else {
             data = attachment.data

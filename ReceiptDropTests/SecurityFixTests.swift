@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import UniformTypeIdentifiers
 @testable import ReceiptDrop
 
 /// Fixes from the 2026-12-11 red-team review (`docs/SECURITY.md`). Each
@@ -155,5 +156,66 @@ final class PDFRenderScaleTests: XCTestCase {
         let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { $0.beginPage() }
         let size = try XCTUnwrap(UIImage(data: try XCTUnwrap(FoundationModelsService.renderPDFPage(pdf, at: 0)))).size
         XCTAssertEqual(max(size.width, size.height), 1600, accuracy: 1)
+    }
+}
+
+// MARK: F4
+
+final class SubmitImageEncoderTests: XCTestCase {
+    private func image(_ w: Int, _ h: Int, orientation: Int? = nil, png: Bool = false) -> Data {
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        let img = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: format).image { ctx in
+            UIColor.white.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            UIColor.black.setFill(); ctx.fill(CGRect(x: 10, y: 10, width: w / 3, height: h / 10))
+        }
+        let out = NSMutableData()
+        let type = (png ? UTType.png : UTType.jpeg).identifier as CFString
+        let dest = CGImageDestinationCreateWithData(out, type, 1, nil)!
+        var props: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.9]
+        if let orientation { props[kCGImagePropertyOrientation] = orientation }
+        CGImageDestinationAddImage(dest, img.cgImage!, props as CFDictionary)
+        CGImageDestinationFinalize(dest)
+        return out as Data
+    }
+
+    private func oldLine(_ data: Data) -> Data? { UIImage(data: data)?.jpegData(compressionQuality: 0.85) }
+
+    func testF4_photosUpTo12MPAreByteIdenticalToBefore() throws {
+        for (w, h) in [(4032, 3024), (3024, 4032), (1200, 2000), (300, 300)] {
+            let data = image(w, h)
+            XCTAssertEqual(SubmitImageEncoder.jpeg(from: data), oldLine(data), "\(w)x\(h) must be unchanged")
+        }
+        let png = image(2000, 1500, png: true)
+        XCTAssertEqual(SubmitImageEncoder.jpeg(from: png), oldLine(png), "PNG screenshots unchanged")
+    }
+
+    func testF4_hugeImagesAreShrunkWithoutAFullDecode() throws {
+        for (w, h) in [(8064, 6048), (8000, 8000)] { // 48 MP iPhone photo; hostile square
+            let out = try XCTUnwrap(SubmitImageEncoder.jpeg(from: image(w, h)))
+            let size = try XCTUnwrap(UIImage(data: out)).size
+            XCTAssertEqual(max(size.width, size.height), CGFloat(SubmitImageEncoder.largeImageLongEdge), "\(w)x\(h)")
+            XCTAssertEqual(size.width / size.height, CGFloat(w) / CGFloat(h), accuracy: 0.01, "aspect kept")
+        }
+    }
+
+    func testF4_rotatedLargePhotoKeepsItsUprightShape() throws {
+        // EXIF orientation 6 = shot in portrait, stored landscape.
+        let data = image(8064, 6048, orientation: 6)
+        let before = try XCTUnwrap(UIImage(data: try XCTUnwrap(oldLine(data)))).size
+        let after = try XCTUnwrap(UIImage(data: try XCTUnwrap(SubmitImageEncoder.jpeg(from: data)))).size
+        XCTAssertEqual(after.width < after.height, before.width < before.height, "still displays portrait")
+    }
+
+    func testF4_unreadableDataFallsBackLikeBefore() {
+        XCTAssertNil(SubmitImageEncoder.jpeg(from: Data("not an image".utf8)))
+        XCTAssertNil(oldLine(Data("not an image".utf8)))
+    }
+
+    /// The whole submit pipeline still saves a 48 MP photo at the stored
+    /// size (3072), the same as before.
+    func testF4_storedPhotoSizeUnchanged() throws {
+        let stored = ReceiptFileHash.storedRepresentation(of: try XCTUnwrap(SubmitImageEncoder.jpeg(from: image(8064, 6048))), kind: .image)
+        let size = try XCTUnwrap(UIImage(data: stored)).size
+        XCTAssertEqual(max(size.width, size.height), CGFloat(ReceiptFileHash.storedMaxPixel))
     }
 }

@@ -501,7 +501,7 @@ struct ShareSheetView: View {
         for item in items {
             let kind: ReceiptKind = item.kind == .image ? .image : .pdf
             let data: Data
-            if item.kind == .image, let jpeg = UIImage(data: item.data)?.jpegData(compressionQuality: 0.85) {
+            if item.kind == .image, let jpeg = SubmitImageEncoder.jpeg(from: item.data) {
                 data = jpeg
             } else {
                 data = item.data
