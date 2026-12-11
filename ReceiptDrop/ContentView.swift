@@ -39,6 +39,17 @@ final class ReceiptsNavigator: ObservableObject {
     func showPending() {
         selectedTab = 2
     }
+
+    /// Settings (tag 3) → Archive & Backup, for the backup reminder's
+    /// "Go to Backup". `SettingsView` pushes the screen and clears
+    /// `pendingBackupScreen`; it checks on appear too, because the Settings
+    /// tab may not have been built yet when the request is made.
+    @Published var pendingBackupScreen = false
+
+    func showBackup() {
+        pendingBackupScreen = true
+        selectedTab = 3
+    }
 }
 
 struct ContentView: View {
@@ -135,7 +146,8 @@ struct ContentView: View {
         }
         .alert("Back up your receipts?", isPresented: $showBackupReminder) {
             Button("Remind Me Later", role: .cancel) {}
-            Button("Go to Backup") { selectedTab = 3 }
+            // Straight to Archive & Backup, not just the Settings tab.
+            Button("Go to Backup") { receiptsNavigator.showBackup() }
         } message: {
             Text("It's been a while since your last backup. Go to Settings → Archive & Backup to back up now.")
         }

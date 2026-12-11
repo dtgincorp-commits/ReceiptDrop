@@ -232,9 +232,17 @@ struct EditReceiptView: View {
                         ForEach(customTypes, id: \.self) { custom in
                             Text(custom).tag(custom)
                         }
-                        Text("Add Custom Type…").tag(Self.addCustomTypeTag)
-                        if !customTypes.isEmpty {
-                            Text("Manage Custom Types…").tag(Self.manageCustomTypesTag)
+                        // Actions, not types: their own section (a divider in
+                        // the menu) with icons, so they don't read as two more
+                        // categories. iOS menus ignore per-item colors and
+                        // fonts, so icons + separation are what stand out.
+                        Section {
+                            Label("Add Custom Type…", systemImage: "plus.circle.fill")
+                                .tag(Self.addCustomTypeTag)
+                            if !customTypes.isEmpty {
+                                Label("Manage Custom Types…", systemImage: "slider.horizontal.3")
+                                    .tag(Self.manageCustomTypesTag)
+                            }
                         }
                     }
                     .disabled(isSaving)

@@ -23,6 +23,9 @@ struct SettingsView: View {
     @State private var infoTopic: SettingsInfoTopic?
     /// The search field under the title; empty shows the normal page.
     @State private var searchText = ""
+    /// Pushes Archive & Backup when the backup reminder asks for it — see
+    /// `ReceiptsNavigator.showBackup()`.
+    @State private var showBackupScreen = false
     // Same App Group store + key ContentView reads, so this picker and the
     // app-wide override it controls always agree — SwiftUI's @AppStorage
     // updates live across both without any extra plumbing.
@@ -343,6 +346,12 @@ struct SettingsView: View {
             // Always visible under the title, the way iOS Settings shows it.
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "Search")
+            .navigationDestination(isPresented: $showBackupScreen) { ArchiveBackupView() }
+            // The backup reminder's "Go to Backup": on appear covers the
+            // Settings tab being built for the first time by that jump,
+            // onChange covers it already existing.
+            .onAppear(perform: openBackupIfRequested)
+            .onChange(of: receiptsNavigator.pendingBackupScreen) { _ in openBackupIfRequested() }
             .sheet(isPresented: $showConnectAI) {
                 ConnectAIView {
                     showConnectAI = false
@@ -356,6 +365,13 @@ struct SettingsView: View {
                 PaywallView(reason: .general, onFinish: { showPaywall = false })
             }
         }
+    }
+
+    private func openBackupIfRequested() {
+        guard receiptsNavigator.pendingBackupScreen else { return }
+        receiptsNavigator.pendingBackupScreen = false
+        searchText = ""
+        showBackupScreen = true
     }
 
     /// Everything about the user's own receipts, first because it's what
