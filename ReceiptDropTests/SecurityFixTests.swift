@@ -416,3 +416,24 @@ final class CachedSubscriptionTests: XCTestCase {
         XCTAssertFalse(ReceiptAllowance.isUnlimited)
     }
 }
+
+// MARK: F9
+
+final class ExchangeRateBoundsTests: XCTestCase {
+    private func rate(_ value: String, to code: String = "USD") throws -> Double {
+        try CurrencyConversionService.parseRate(Data(#"{"date":"2026-12-01","rates":{"\#(code)":\#(value)}}"#.utf8), to: code)
+    }
+
+    func testF9_realRatesAccepted() throws {
+        XCTAssertEqual(try rate("0.01079"), 0.01079)          // INR → USD
+        XCTAssertEqual(try rate("0.0000612"), 0.0000612)      // IDR → USD
+        XCTAssertEqual(try rate("16342.5", to: "IDR"), 16342.5) // USD → IDR
+        XCTAssertEqual(try rate("1.0"), 1.0)
+    }
+
+    func testF9_absurdRatesRefused() {
+        for bad in ["1e300", "0.0000000001", "2000000", "0", "-1"] {
+            XCTAssertThrowsError(try rate(bad), bad)
+        }
+    }
+}

@@ -174,7 +174,13 @@ enum CurrencyConversionService {
     static func parseQuote(_ data: Data, to: String) throws -> ExchangeRate {
         struct Response: Decodable { let date: String?; let rates: [String: Double] }
         let response = try JSONDecoder().decode(Response.self, from: data)
-        guard let rate = response.rates[to], rate > 0 else { throw RateError.unavailable }
+        // Real ECB pairs run from ~0.00006 (rupiah → dollar) to ~16,000
+        // (dollar → rupiah). Anything outside this window is a broken or
+        // tampered response, not a rate — refusing it leaves the receipt
+        // unconverted (shown as such) instead of inflating totals.
+        guard let rate = response.rates[to], rate.isFinite, rate >= 1e-6, rate <= 1e6 else {
+            throw RateError.unavailable
+        }
         return ExchangeRate(rate: rate, date: response.date ?? LocalReceiptStore.todayString())
     }
 
