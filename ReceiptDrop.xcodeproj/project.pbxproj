@@ -158,6 +158,8 @@
 		AA3442B6991750EC95C83B8F /* DuplicateDetectionIdenticalFileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7388B59DE9B18D379CB272D2 /* DuplicateDetectionIdenticalFileTests.swift */; };
 		ADDC7BC434839EA099ADC4D5 /* ReceiptModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BEF39ED2BA4CEDA82883A16 /* ReceiptModels.swift */; };
 		AE18599D98AAD1E3BB514884 /* SubmissionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57FF61EB58699460FE16D612 /* SubmissionStore.swift */; };
+		AF2C5D7609BD4261D79A78FC /* PDFRenderScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A0CFA9346DD6FF488F59FEF /* PDFRenderScale.swift */; };
+		AF32080E9C08A9A19DD0140D /* PDFRenderScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A0CFA9346DD6FF488F59FEF /* PDFRenderScale.swift */; };
 		AF890878DDC04FA06E8A96E7 /* ReceiptCurrencyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C77F85D7EAD92CF0C34757F /* ReceiptCurrencyTests.swift */; };
 		B191B9C58D4C6C4F9B53BBBC /* ReceiptFingerprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 677D4149CC03B4C81BC1DEEE /* ReceiptFingerprint.swift */; };
 		B1A7EBA870C0366E61928410 /* DuplicateReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE82950D18F3776A7AFFCC5B /* DuplicateReviewView.swift */; };
@@ -296,6 +298,7 @@
 		3363F7383B194313AE1C80FF /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		35A1A78E48AAD20590B47E39 /* ExtractionLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtractionLogicTests.swift; sourceTree = "<group>"; };
 		399D1B3777B6FF27E193E2F1 /* ReceiptDropApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptDropApp.swift; sourceTree = "<group>"; };
+		3A0CFA9346DD6FF488F59FEF /* PDFRenderScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFRenderScale.swift; sourceTree = "<group>"; };
 		3AA98B834238B0C0A4C21451 /* SyntheticReceiptGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyntheticReceiptGenerator.swift; sourceTree = "<group>"; };
 		3B53AAF3719F3DB7F0E5F23F /* RecentlyDeletedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentlyDeletedView.swift; sourceTree = "<group>"; };
 		3B5E0049BD90BDFDE54268AE /* ConnectAIView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectAIView.swift; sourceTree = "<group>"; };
@@ -572,6 +575,7 @@
 				6327AB2F8D8F5AB6B0134013 /* LocalReceiptStore.swift */,
 				E63868D8B4CCD0380B19A205 /* ManualEntryOCRPrefill.swift */,
 				BDECA4396D99047206D614C1 /* PaymentReference.swift */,
+				3A0CFA9346DD6FF488F59FEF /* PDFRenderScale.swift */,
 				963BBE1D80A49FFD5690A813 /* PendingSubmissionProcessor.swift */,
 				6AEE4164AE7CB6716E25415F /* QueuedIcons.swift */,
 				4C55D1066ECBE9ED09826A40 /* QuickSendContactStore.swift */,
@@ -919,6 +923,7 @@
 				D3368E8055B39FE47AA6A0A5 /* ManualReceiptEntryView.swift in Sources */,
 				CF5DC508A191029FC0DEA65B /* NewReceiptView.swift in Sources */,
 				200A6E6FF6C4C149BF1C55FC /* OvernightProcessingService.swift in Sources */,
+				AF32080E9C08A9A19DD0140D /* PDFRenderScale.swift in Sources */,
 				34C0E386DA62A3829B5AF3BB /* PaymentReference.swift in Sources */,
 				2CF10AD30D4F2AB270732A98 /* PaywallView.swift in Sources */,
 				D17272B0870CEF10FAE38E2E /* PendingSubmissionProcessor.swift in Sources */,
@@ -1001,6 +1006,7 @@
 				8018E68514B739EE968470C1 /* LastUsedCategoryStore.swift in Sources */,
 				D1BAED8453DC3C6D5675D660 /* LocalReceiptStore.swift in Sources */,
 				B5C60B32F4136D0847F2AE4D /* ManualEntryOCRPrefill.swift in Sources */,
+				AF2C5D7609BD4261D79A78FC /* PDFRenderScale.swift in Sources */,
 				59AE4FD1B452C7DB4DAC6E89 /* PaymentReference.swift in Sources */,
 				8993C405D307C9986F22BE26 /* PendingSubmissionProcessor.swift in Sources */,
 				71FECF6BABB129683C7F946F /* QueuedIcons.swift in Sources */,

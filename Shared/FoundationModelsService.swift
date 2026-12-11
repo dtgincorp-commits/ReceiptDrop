@@ -645,7 +645,7 @@ struct FoundationModelsService: ReceiptExtractor {
     /// Letter page — comfortably enough for Vision to read 9pt invoice
     /// text, and small enough that the bitmap can't jetsam a share
     /// extension.
-    private static let maxRenderedPageEdge: CGFloat = 1600
+    private static let maxRenderedPageEdge: CGFloat = PDFRenderScale.targetLongEdge
 
     /// Renders one page of a PDF to JPEG data, sized so its longest edge is
     /// capped at `maxRenderedPageEdge` rather than a fixed multiplier of the
@@ -664,9 +664,9 @@ struct FoundationModelsService: ReceiptExtractor {
         let pageRect = page.bounds(for: .mediaBox)
         let longEdge = max(pageRect.width, pageRect.height)
         guard longEdge > 0 else { return nil }
-        // Clamp to [1, 3]: never upscale a tiny page past 3x, and never
-        // shrink it below its natural size just because it's small.
-        let scale = min(max(maxRenderedPageEdge / longEdge, 1), 3)
+        // [1, 3]× toward 1600 px for a normal page, but never a bitmap over
+        // 4 MP — a hostile page size can't exhaust memory. See PDFRenderScale.
+        let scale = PDFRenderScale.scale(for: pageRect.size)
         let size = CGSize(width: pageRect.width * scale, height: pageRect.height * scale)
 
         let format = UIGraphicsImageRendererFormat.default()

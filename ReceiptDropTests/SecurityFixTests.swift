@@ -109,3 +109,51 @@ final class QueueBackupExclusionTests: XCTestCase {
         XCTAssertEqual(try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
     }
 }
+
+// MARK: F3
+
+final class PDFRenderScaleTests: XCTestCase {
+    private func oldScale(_ s: CGSize) -> CGFloat { min(max(1600 / max(s.width, s.height), 1), 3) }
+
+    func testF3_normalPagesRenderExactlyAsBefore() {
+        for size in [CGSize(width: 612, height: 792),     // US Letter
+                     CGSize(width: 595, height: 842),     // A4
+                     CGSize(width: 226, height: 3000),    // 80 mm e-receipt, very long
+                     CGSize(width: 226, height: 14_400),  // longest a PDF page can be
+                     CGSize(width: 100, height: 100),     // tiny: 3× upscale
+                     CGSize(width: 1191, height: 1684)] { // A2-ish
+            XCTAssertEqual(PDFRenderScale.scale(for: size), oldScale(size), accuracy: 0.0001, "\(size)")
+        }
+    }
+
+    func testF3_oversizedPagesAreCappedAtFourMegapixels() {
+        for size in [CGSize(width: 10_000, height: 10_000), CGSize(width: 14_400, height: 14_400),
+                     CGSize(width: 2216, height: 3086)] {
+            let s = PDFRenderScale.scale(for: size)
+            XCTAssertLessThanOrEqual(size.width * s * size.height * s, PDFRenderScale.maxPixels + 1, "\(size)")
+        }
+    }
+
+    func testF3_degenerateSizesDoNotCrash() {
+        XCTAssertEqual(PDFRenderScale.scale(for: .zero), 1)
+        XCTAssertEqual(PDFRenderScale.scale(for: CGSize(width: 0, height: 500)), 1)
+    }
+
+    @available(iOS 26.0, *)
+    func testF3_hostileGiantPageRendersSmall() throws {
+        let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 10_000, height: 10_000)).pdfData { ctx in
+            ctx.beginPage()
+            ("TOTAL 12.34" as NSString).draw(at: CGPoint(x: 100, y: 100), withAttributes: [.font: UIFont.systemFont(ofSize: 200)])
+        }
+        let jpeg = try XCTUnwrap(FoundationModelsService.renderPDFPage(pdf, at: 0))
+        let size = try XCTUnwrap(UIImage(data: jpeg)).size
+        XCTAssertEqual(size.width, 2000, accuracy: 1, "10,000-point page drawn at 2000 px (4 MP), not 10,000")
+    }
+
+    @available(iOS 26.0, *)
+    func testF3_letterPageStillRendersAt1600() throws {
+        let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { $0.beginPage() }
+        let size = try XCTUnwrap(UIImage(data: try XCTUnwrap(FoundationModelsService.renderPDFPage(pdf, at: 0)))).size
+        XCTAssertEqual(max(size.width, size.height), 1600, accuracy: 1)
+    }
+}

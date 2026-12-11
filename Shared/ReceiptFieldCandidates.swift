@@ -264,7 +264,7 @@ extension ReceiptFieldCandidates {
         let rect = page.bounds(for: .mediaBox)
         let longEdge = max(rect.width, rect.height)
         guard longEdge > 0 else { return nil }
-        let scale = min(max(1600 / longEdge, 1), 3)
+        let scale = PDFRenderScale.scale(for: rect.size)
         let size = CGSize(width: rect.width * scale, height: rect.height * scale)
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = 1
