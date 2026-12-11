@@ -431,3 +431,15 @@ skipped: they hang on the "ReceiptDrop Test" simulator).
 - ☐ TestFlight → 1.0.2 (11) → DTG Internal; test on phone (Type menu, app switcher, Settings search).
 - ☐ On the version page, change the version number 1.0.1 → **1.0.2**, select build **(11)**, Add for Review → Submit.
   If the version number can't be changed, ask Claude for a 1.0.1 build instead.
+
+## 1.0.2 (12) uploaded — 2026-12-11
+
+1.0.2 (12) (`661283e`, branch `security/red-team-fixes`, supersedes (11)) adds the
+red-team fixes F1–F12 (see `docs/SECURITY.md`). 702 unit tests pass; secret scan of
+the built app and git history clean. **Submit (12), not (11).**
+- ☐ TestFlight → 1.0.2 (12) → DTG Internal (and DTG Public Beta if wanted).
+- ☐ On the phone: share a 48 MP photo and a large multi-page PDF through the share
+  sheet; batch-share two receipts with the same date and amount (both should save,
+  one flagged as possible duplicate); make and restore a backup.
+- ☐ Then the 1.0.2 steps above (Remove 1.0.1 from Review, age rating, rename to 1.0.2),
+  selecting build **(12)**.
