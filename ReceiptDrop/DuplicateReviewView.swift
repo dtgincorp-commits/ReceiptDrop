@@ -198,32 +198,9 @@ struct DuplicateReviewView: View {
         .buttonStyle(.plain)
     }
 
-    /// Loads the file synchronously on the main thread — same tradeoff
-    /// `EditReceiptView.existingImage` already makes for a single photo;
-    /// acceptable here too since duplicate pairs are expected to be rare,
-    /// not a long scrolling gallery.
     @ViewBuilder
     private func thumbnail(for entry: HistoryEntry) -> some View {
-        if let url = LocalReceiptStore.existingFileURL(category: entry.category, filename: entry.receiptLink),
-           let data = try? Data(contentsOf: url), let image = UIImage(data: data) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 48, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                // Without this the thumbnail looks like a static image, and
-                // nothing suggests it opens the full receipt.
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "magnifyingglass.circle.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.white, .black.opacity(0.55))
-                        .padding(2)
-                }
-        } else {
-            Image(systemName: "doc.text")
-                .foregroundStyle(.secondary)
-                .frame(width: 48, height: 48)
-        }
+        DuplicateThumbnail(url: LocalReceiptStore.existingFileURL(category: entry.category, filename: entry.receiptLink))
     }
 
     /// Remembers the decision (see `DuplicateDetectionService.markNotDuplicate`),
@@ -277,6 +254,44 @@ struct DuplicateReviewView: View {
                 // or "lazy" delete, when the data was already gone.
                 NotificationCenter.default.post(name: .receiptDropDidUpdateHistory, object: nil)
             }
+        }
+    }
+}
+
+/// A receipt's 48pt preview on the Duplicates screen. Decoded once, off
+/// the main thread, at 150 px straight from the file. It used to read and
+/// decode the full photo, on the main thread, on every redraw.
+private struct DuplicateThumbnail: View {
+    let url: URL?
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 48, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    // Without this the thumbnail looks like a static image, and
+                    // nothing suggests it opens the full receipt.
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "magnifyingglass.circle.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.white, .black.opacity(0.55))
+                            .padding(2)
+                    }
+            } else {
+                Image(systemName: "doc.text")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 48, height: 48)
+            }
+        }
+        .task(id: url) {
+            guard let url else { image = nil; return }
+            image = await Task.detached(priority: .userInitiated) {
+                AttachmentThumbnail.downsampled(fileURL: url, maxPixelSize: 150)
+            }.value
         }
     }
 }
