@@ -21,6 +21,22 @@ enum AttachmentThumbnail {
 
     static func downsampled(from data: Data, maxPixelSize: CGFloat = defaultMaxPixelSize) -> UIImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return downsampled(source: source, maxPixelSize: maxPixelSize)
+    }
+
+    /// Same, reading straight from a saved file: ImageIO pulls only what it
+    /// needs from disk, so the photo is never loaded whole into memory.
+    /// nil for a PDF or anything else that isn't an image. (ImageIO on
+    /// iOS 26 will render a PDF's page, so PDFs are turned away by type —
+    /// callers show their own "PDF attached" row for them.)
+    static func downsampled(fileURL: URL, maxPixelSize: CGFloat = defaultMaxPixelSize) -> UIImage? {
+        guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, nil),
+              let type = CGImageSourceGetType(source) as String?,
+              type != "com.adobe.pdf" else { return nil }
+        return downsampled(source: source, maxPixelSize: maxPixelSize)
+    }
+
+    private static func downsampled(source: CGImageSource, maxPixelSize: CGFloat) -> UIImage? {
 
         // `kCGImageSourceCreateThumbnailFromImageAlways` scales *to* the
         // requested size — including scaling a small image *up* — which

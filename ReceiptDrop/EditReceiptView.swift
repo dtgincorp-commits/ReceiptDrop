@@ -67,7 +67,17 @@ struct EditReceiptView: View {
     @State private var showExtraPhotoLibrary = false
     @State private var extraPickerItems: [PhotosPickerItem] = []
     @State private var remainingExtraFiles: [String]
-    @State private var newExtraImages: [(image: UIImage, data: Data)] = []
+    /// Attachments added in this session, not saved yet: a small preview
+    /// for the strip, and the JPEG that `save()` writes. The full-size
+    /// photo isn't kept in memory — the zoom viewer decodes it from `data`
+    /// only while it's open.
+    @State private var newExtraImages: [(thumbnail: UIImage, data: Data)] = []
+    /// The saved photo and attachments, decoded once, small, when the
+    /// screen opens. These used to be read from disk and decoded at full
+    /// size on every redraw — every letter typed into any field.
+    @State private var savedPhotoPreview: UIImage?
+    @State private var savedExtraPreviews: [String: UIImage] = [:]
+    @State private var savedPreviewsLoaded = false
     @State private var showExtraCamera = false
     @State private var showExtraDocumentScanner = false
 
@@ -347,6 +357,7 @@ struct EditReceiptView: View {
             }
         }
         .task(id: photoVersion) { await readCandidates() }
+        .task { await loadSavedPreviews() }
         .sheet(isPresented: $showReprocess) {
             LookAgainSheet(
                 entry: entry,
@@ -433,10 +444,16 @@ struct EditReceiptView: View {
             guard !items.isEmpty else { return }
             Task {
                 for item in items {
-                    if let data = try? await item.loadTransferable(type: Data.self),
-                       let image = UIImage(data: data) {
-                        newExtraImages.append((image, data))
-                    }
+                    guard let picked = try? await item.loadTransferable(type: Data.self) else { continue }
+                    let prepared = await Task.detached(priority: .userInitiated) { () -> (UIImage, Data)? in
+                        // Encoded now rather than at Save, so only the
+                        // JPEG and a small preview are held meanwhile.
+                        guard let jpeg = SubmitImageEncoder.jpeg(from: picked),
+                              let thumbnail = AttachmentThumbnail.downsampled(from: jpeg, maxPixelSize: EditPreviewSize.attachment)
+                        else { return nil }
+                        return (thumbnail, jpeg)
+                    }.value
+                    if let prepared { newExtraImages.append(prepared) }
                 }
                 extraPickerItems = []
             }
@@ -444,8 +461,9 @@ struct EditReceiptView: View {
         .fullScreenCover(isPresented: $showExtraCamera) {
             CameraCaptureView { image in
                 showExtraCamera = false
-                if let image, let jpeg = image.jpegData(compressionQuality: 0.85) {
-                    newExtraImages.append((image, jpeg))
+                if let image, let jpeg = image.jpegData(compressionQuality: 0.85),
+                   let thumbnail = AttachmentThumbnail.downsampled(from: jpeg, maxPixelSize: EditPreviewSize.attachment) {
+                    newExtraImages.append((thumbnail, jpeg))
                 }
             }
             .ignoresSafeArea()
@@ -453,8 +471,9 @@ struct EditReceiptView: View {
         .fullScreenCover(isPresented: $showExtraDocumentScanner) {
             DocumentScannerView { image in
                 showExtraDocumentScanner = false
-                if let image, let jpeg = image.jpegData(compressionQuality: 0.85) {
-                    newExtraImages.append((image, jpeg))
+                if let image, let jpeg = image.jpegData(compressionQuality: 0.85),
+                   let thumbnail = AttachmentThumbnail.downsampled(from: jpeg, maxPixelSize: EditPreviewSize.attachment) {
+                    newExtraImages.append((thumbnail, jpeg))
                 }
             }
             .ignoresSafeArea()
@@ -507,7 +526,9 @@ struct EditReceiptView: View {
                 } else if deletePhoto {
                     Label("No photo attached", systemImage: "doc.text")
                         .foregroundStyle(.secondary)
-                } else if let existingImage {
+                } else if !isPlaceholder && !savedPreviewsLoaded {
+                    ProgressView().accessibilityLabel("Loading photo")
+                } else if let savedPhotoPreview {
                     // Tappable: the inline photo is capped at 180pt, which
                     // is far too small to actually read a receipt. Opens the
                     // same Quick Look preview (zoom, pan, share) the
@@ -516,7 +537,7 @@ struct EditReceiptView: View {
                     Button {
                         showPreview = true
                     } label: {
-                        Image(uiImage: existingImage)
+                        Image(uiImage: savedPhotoPreview)
                             .resizable()
                             .scaledToFit()
                             .frame(maxHeight: 180)
@@ -532,7 +553,7 @@ struct EditReceiptView: View {
                     .disabled(previewURLs.isEmpty)
                     .accessibilityLabel("View full receipt photo")
                 } else if !isPlaceholder {
-                    // PDFs render no `existingImage`, so this was previously
+                    // PDFs have no `savedPhotoPreview`, so this was previously
                     // a dead label — Quick Look handles PDFs, so it opens the
                     // same preview rather than being the one attachment type
                     // with no way to view it.
@@ -644,7 +665,7 @@ struct EditReceiptView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(remainingExtraFiles, id: \.self) { filename in
-                        attachmentThumbnail(existingImage(for: filename), onTap: {
+                        attachmentThumbnail(savedExtraPreviews[filename], onTap: {
                             guard let url = LocalReceiptStore.existingFileURL(
                                 category: entry.category, filename: filename) else { return }
                             attachmentPreview = AttachmentPreviewTarget(url: url)
@@ -653,9 +674,10 @@ struct EditReceiptView: View {
                         })
                     }
                     ForEach(newExtraImages.indices, id: \.self) { index in
-                        attachmentThumbnail(newExtraImages[index].image, onTap: {
+                        attachmentThumbnail(newExtraImages[index].thumbnail, onTap: {
+                            let added = newExtraImages[index]
                             unsavedAttachmentPreview = UnsavedAttachmentPreviewTarget(
-                                image: newExtraImages[index].image)
+                                image: UIImage(data: added.data) ?? added.thumbnail)
                         }, onRemove: {
                             newExtraImages.remove(at: index)
                         })
@@ -694,17 +716,26 @@ struct EditReceiptView: View {
         }
     }
 
-    private func existingImage(for filename: String) -> UIImage? {
-        guard let url = LocalReceiptStore.existingFileURL(category: entry.category, filename: filename),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return UIImage(data: data)
-    }
-
-    private var existingImage: UIImage? {
-        guard !isPlaceholder,
-              let url = LocalReceiptStore.existingFileURL(category: entry.category, filename: entry.receiptLink),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return UIImage(data: data)
+    /// Reads the saved photo and attachments once, off the main thread,
+    /// straight from disk at preview size. A PDF comes back nil, which
+    /// shows the "PDF attached" row as before.
+    private func loadSavedPreviews() async {
+        let category = entry.category
+        let photoName = isPlaceholder ? nil : entry.receiptLink
+        let extraNames = entry.extraFiles
+        let loaded = await Task.detached(priority: .userInitiated) { () -> (UIImage?, [String: UIImage]) in
+            func preview(_ name: String, _ pixels: CGFloat) -> UIImage? {
+                guard let url = LocalReceiptStore.existingFileURL(category: category, filename: name) else { return nil }
+                return AttachmentThumbnail.downsampled(fileURL: url, maxPixelSize: pixels)
+            }
+            let photo = photoName.flatMap { preview($0, EditPreviewSize.photo) }
+            var extras: [String: UIImage] = [:]
+            for name in extraNames { extras[name] = preview(name, EditPreviewSize.attachment) }
+            return (photo, extras)
+        }.value
+        savedPhotoPreview = loaded.0
+        savedExtraPreviews = loaded.1
+        savedPreviewsLoaded = true
     }
 
     /// Shared by every capture source (scan, camera, library, file) so
@@ -713,7 +744,10 @@ struct EditReceiptView: View {
     private func applyNewPhoto(data: Data, image: UIImage?, kind: ReceiptKind) {
         deletePhoto = false
         newPhotoData = data
-        newPhotoImage = image
+        // A small preview for the inline photo, not the full-size image.
+        newPhotoImage = kind == .image
+            ? (AttachmentThumbnail.downsampled(from: data, maxPixelSize: EditPreviewSize.photo) ?? image)
+            : image
         newPhotoKind = kind
         photoVersion += 1
     }
@@ -862,10 +896,8 @@ struct EditReceiptView: View {
         message = nil
         isSaving = true
 
-        let newExtraPhotos: [(data: Data, kind: ReceiptKind)] = newExtraImages.compactMap { entry in
-            guard let jpeg = entry.image.jpegData(compressionQuality: 0.85) else { return nil }
-            return (jpeg, .image)
-        }
+        // Already JPEG-encoded when added (see `newExtraImages`).
+        let newExtraPhotos: [(data: Data, kind: ReceiptKind)] = newExtraImages.map { ($0.data, .image) }
         let removedExtras = entry.extraFiles.filter { !remainingExtraFiles.contains($0) }
 
         Task {
@@ -900,6 +932,14 @@ struct EditReceiptView: View {
         formatter.dateFormat = AppConstants.sheetDateFormat
         return formatter.date(from: raw) ?? Date()
     }
+}
+
+/// Preview sizes for Edit Receipt, in pixels. The inline photo is at most
+/// 180pt tall and the screen's width, so 1200 stays sharp at 3x; the
+/// attachment squares are 72pt.
+private enum EditPreviewSize {
+    static let photo: CGFloat = 1200
+    static let attachment: CGFloat = 300
 }
 
 /// `URL` isn't `Identifiable`, so it can't drive `.sheet(item:)` directly —

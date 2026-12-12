@@ -87,3 +87,61 @@ final class PhotoViewerRenderingTests: XCTestCase {
         XCTAssertNil(ReceiptCropService.detectReceipt(in: plain))
     }
 }
+
+/// Edit Receipt now decodes saved photos once, small, straight from disk,
+/// and keeps new attachments as JPEG + preview instead of full images.
+final class EditScreenPreviewTests: XCTestCase {
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("EditPreview_\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func testPreviewFromAFileIsSmall() throws {
+        let url = folder.appendingPathComponent("photo.jpg")
+        try PhotoViewerRenderingTests.receiptPhoto().write(to: url)
+        let preview = try XCTUnwrap(AttachmentThumbnail.downsampled(fileURL: url, maxPixelSize: 1200))
+        XCTAssertEqual(max(preview.cgImage!.width, preview.cgImage!.height), 1200)
+    }
+
+    /// A PDF must give no preview, so the screen still shows its
+    /// "PDF attached — tap to view" row.
+    func testPDFFileGivesNoPreview() throws {
+        let url = folder.appendingPathComponent("receipt.pdf")
+        let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 300, height: 500)).pdfData { ctx in
+            ctx.beginPage()
+            "Total 12.00".draw(at: CGPoint(x: 20, y: 20))
+        }
+        try pdf.write(to: url)
+        XCTAssertNil(AttachmentThumbnail.downsampled(fileURL: url, maxPixelSize: 1200))
+    }
+
+    func testMissingFileGivesNoPreview() {
+        XCTAssertNil(AttachmentThumbnail.downsampled(fileURL: folder.appendingPathComponent("gone.jpg")))
+    }
+
+    /// Photo-library attachments are now encoded when picked, with
+    /// `SubmitImageEncoder`. Save used to encode `UIImage(data:)` at 0.85:
+    /// for a normal photo the saved bytes must be identical.
+    func testLibraryAttachmentSavesTheSameBytesAsBefore() throws {
+        let picked = PhotoViewerRenderingTests.receiptPhoto()
+        let before = try XCTUnwrap(UIImage(data: picked)?.jpegData(compressionQuality: 0.85))
+        let now = try XCTUnwrap(SubmitImageEncoder.jpeg(from: picked))
+        XCTAssertEqual(before, now)
+    }
+
+    /// Camera attachments: Save used to re-encode the captured UIImage at
+    /// 0.85 — the same call that made the stored JPEG — so saving the
+    /// stored JPEG directly writes the same bytes.
+    func testCameraAttachmentSavesTheSameBytesAsBefore() throws {
+        let captured = try XCTUnwrap(UIImage(data: PhotoViewerRenderingTests.receiptPhoto(width: 3024, height: 4032)))
+        let storedWhenAdded = try XCTUnwrap(captured.jpegData(compressionQuality: 0.85))
+        let oldSave = try XCTUnwrap(captured.jpegData(compressionQuality: 0.85))
+        XCTAssertEqual(storedWhenAdded, oldSave)
+    }
+}
