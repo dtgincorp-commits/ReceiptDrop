@@ -443,3 +443,14 @@ the built app and git history clean. **Submit (12), not (11).**
   one flagged as possible duplicate); make and restore a backup.
 - ☐ Then the 1.0.2 steps above (Remove 1.0.1 from Review, age rating, rename to 1.0.2),
   selecting build **(12)**.
+
+## 1.0.2 (13) uploaded — 2026-12-11
+
+1.0.2 (13) (`c98b60b`, branch `perf/memory-fixes`, includes (12)) adds memory fixes:
+photo viewer makes Enhanced/Cropped only when picked; Edit Receipt and Duplicates
+decode small previews once; receipt screen stops re-rendering PDFs; leftover temp
+files cleared at launch. 715 unit tests pass; secret scan clean. **Submit (13), not (12).**
+- ☐ TestFlight → 1.0.2 (13) → DTG Internal.
+- ☐ On the phone, in the share sheet: share a big photo from Photos, tap it to zoom,
+  tap Enhanced (and Cropped if offered). Open Edit on a receipt and type in a field.
+- ☐ Then Remove 1.0.1 from Review → age rating → rename to 1.0.2 → select build **(13)** → Submit.
