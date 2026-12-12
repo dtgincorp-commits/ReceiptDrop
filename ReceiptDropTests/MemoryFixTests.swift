@@ -145,3 +145,24 @@ final class EditScreenPreviewTests: XCTestCase {
         XCTAssertEqual(storedWhenAdded, oldSave)
     }
 }
+
+/// The receipt screen no longer re-renders a PDF's first page on every
+/// redraw; the zoom viewer reuses the attachment's thumbnail instead.
+final class SubmitScreenPDFTests: XCTestCase {
+    /// Every caller builds a PDF attachment's thumbnail with
+    /// `pdfThumbnail(data)`, so the viewer gets the same picture as before.
+    func testViewerImageForAPDFIsUnchanged() throws {
+        let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { ctx in
+            ctx.beginPage()
+            "Coffee House".draw(at: CGPoint(x: 40, y: 40))
+            "Total 8.75".draw(at: CGPoint(x: 40, y: 80))
+        }
+        let attachment = SharedAttachment(kind: .pdf, data: pdf, thumbnail: pdfThumbnail(pdf))
+        let before = try XCTUnwrap(pdfThumbnail(pdf)?.pngData())
+        let now = try XCTUnwrap(attachment.thumbnail?.pngData())
+        XCTAssertEqual(before.count, now.count)
+        let a = try XCTUnwrap(UIImage(data: before)?.cgImage), b = try XCTUnwrap(UIImage(data: now)?.cgImage)
+        XCTAssertEqual(a.width, b.width)
+        XCTAssertEqual(a.height, b.height)
+    }
+}

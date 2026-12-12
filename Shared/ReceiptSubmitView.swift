@@ -301,11 +301,22 @@ struct ReceiptSubmitView: View {
     /// first page the same way the OCR prefill above already does
     /// (`pdfThumbnail`) rather than adding a second, higher-fidelity PDF
     /// renderer just for this viewer.
+    ///
+    /// Only read when the viewer opens. It used to be read up to three
+    /// times on every redraw (every letter typed), and for a PDF each read
+    /// re-opened the file and redrew its first page. Every caller already
+    /// made `attachment.thumbnail` with that same `pdfThumbnail`, so the PDF
+    /// case reuses it.
     private var zoomablePhotoData: Data? {
         switch attachment.kind {
         case .image: return attachment.data
-        case .pdf: return pdfThumbnail(attachment.data)?.pngData()
+        case .pdf: return attachment.thumbnail?.pngData()
         }
+    }
+
+    /// Whether `zoomablePhotoData` would have something, without making it.
+    private var canZoom: Bool {
+        attachment.kind == .image || attachment.thumbnail != nil
     }
 
     /// Vendor is deliberately NOT part of this — an empty vendor no longer
@@ -381,7 +392,7 @@ struct ReceiptSubmitView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
                             }
                             .buttonStyle(.plain)
-                            .disabled(zoomablePhotoData == nil)
+                            .disabled(!canZoom)
                             .accessibilityLabel("View full receipt photo")
                         } else {
                             Label("PDF attached", systemImage: "doc.fill")
@@ -389,7 +400,7 @@ struct ReceiptSubmitView: View {
                         Spacer()
                     }
                 } footer: {
-                    if zoomablePhotoData != nil {
+                    if canZoom {
                         Text("Tap the photo to zoom in.")
                     }
                 }
