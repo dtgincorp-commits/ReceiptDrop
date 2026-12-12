@@ -32,6 +32,8 @@ struct ReceiptDropApp: App {
         LocalReceiptStore.excludeReceiptsFromBackup()
         // Erases anything in Recently Deleted past its 30 days.
         RecentlyDeletedStore.purgeExpired()
+        // Share copies, exported zips and crash leftovers from earlier runs.
+        TempFileCleanup.removeLeftovers()
         // Must happen before the app finishes launching — BGTaskScheduler
         // rejects a registration made any later.
         OvernightProcessingService.register()

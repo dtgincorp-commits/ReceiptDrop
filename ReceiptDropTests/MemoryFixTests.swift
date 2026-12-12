@@ -166,3 +166,34 @@ final class SubmitScreenPDFTests: XCTestCase {
         XCTAssertEqual(a.height, b.height)
     }
 }
+
+/// Launch cleanup of the app's temporary folder.
+final class TempFileCleanupTests: XCTestCase {
+    func testRemovesOnlyThisAppsLeftovers() throws {
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory.appendingPathComponent("CleanupTest_\(UUID().uuidString)")
+        try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tmp) }
+
+        let leftovers = ["SharedReceipts", "SharedCategory", "ReceiptDropArchive_ABC", "ReceiptDropRestore_DEF"]
+        for name in leftovers {
+            try fm.createDirectory(at: tmp.appendingPathComponent(name), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: tmp.appendingPathComponent(name).appendingPathComponent("photo.jpg"))
+        }
+        try Data("zip".utf8).write(to: tmp.appendingPathComponent("DTG Receipts.zip"))
+        try Data("zip".utf8).write(to: tmp.appendingPathComponent("Receipts4Tax_Backup_2026-12-11_120000.zip"))
+        // Not the app's: must survive.
+        let keep = ["com.datatechnologygroup.receipts4tax-Inbox", "SharedReceiptsNotes.txt", "photo.jpg"]
+        try fm.createDirectory(at: tmp.appendingPathComponent(keep[0]), withIntermediateDirectories: true)
+        try Data("k".utf8).write(to: tmp.appendingPathComponent(keep[1]))
+        try Data("k".utf8).write(to: tmp.appendingPathComponent(keep[2]))
+
+        XCTAssertEqual(TempFileCleanup.removeLeftovers(in: tmp), 6)
+        let remaining = Set(try fm.contentsOfDirectory(atPath: tmp.path))
+        XCTAssertEqual(remaining, Set(keep))
+    }
+
+    func testMissingFolderIsHarmless() {
+        XCTAssertEqual(TempFileCleanup.removeLeftovers(in: URL(fileURLWithPath: "/nonexistent/\(UUID())")), 0)
+    }
+}
